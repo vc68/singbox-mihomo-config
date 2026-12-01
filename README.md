@@ -124,6 +124,8 @@ https://gh-proxy.com/https://raw.githubusercontent.com/vc68/singbox-mihomo-confi
 日本自动    urltest  名称含 日本 / 东京 / 大阪 / JP / Japan
 美国自动    urltest  名称含 美国 / 洛杉矶 / US / United States
 谷歌相册    selector 全部节点（手动选，不自动测速）
+ChatGPT     selector 预设策略 + 全部节点（手动选）
+Gemini      selector 预设策略 + 全部节点（手动选）
 手动选择    selector 全部节点
 GLOBAL      selector 全部
 直连        direct
@@ -269,3 +271,64 @@ kuaishou.com  ks-cdn.com
 ### 校验
 
 三份模板均通过 `sing-box check`（v1.14.3）。校验方法：先给空策略组填入任一节点，并临时移除仅 Linux 支持的 `auto_redirect`（Windows 上无法校验），否则会报 `missing tags` / `auto_redirect is only supported on Linux`。
+
+---
+
+## 十一、ChatGPT / Gemini 独立分流 + 手动选节点（2026-12-01 更新）
+
+### 改动清单
+
+| 文件 | 位置 | 改动 |
+|---|---|---|
+| 三份 sing-box 模板 | `outbounds` | 新增 `ChatGPT`、`Gemini` 两个 `selector`（排在「谷歌相册」之后） |
+| 三份 sing-box 模板 | `outbounds[GLOBAL]` | 列表里补上这两个组 |
+| 三份 sing-box 模板 | `route.rules` | 在 `icmp` 之后、谷歌相册域名规则之前，插入 4 条 AI 路由规则 |
+| 三份 sing-box 模板 | `route.rule_set` | geosite 那条远程规则集的 `tag` 里追加 `geosite-openai`、`geosite-google-gemini` |
+| `singbox-template.js` | 注入阶段 | 新增 `APPEND_ALL`：给这两个组**保留预设项 + 追加全部节点** |
+| `mihomo-merge.yaml` | `proxy-groups` | 新增 `🤖 ChatGPT`、`✨ Gemini`（`select` + `include-all`） |
+| `mihomo-merge.yaml` | `rules` | 在 `RULE-SET,ai` **之前**插入 AI 规则 |
+| `mihomo-merge.yaml` | `rule-providers` | 新增 `openai_domain`、`gemini_domain` |
+
+### 策略组长什么样
+
+两个组都是**手动选择**（sing-box `selector` / mihomo `select`），不是 `urltest`：
+
+```
+ChatGPT  selector → 默认代理 / 自动选择 / 新加坡自动 / 日本自动 / 美国自动 / 手动选择 / 直连
+                 ↓ 注入脚本再追加
+                 + 每一个机场节点（直接列出来）
+```
+
+所以在面板上点一次节点就生效，不需要先进「手动选择」再选。选中结果会被记住（sing-box 靠 `experimental.cache_file`，mihomo 靠 `profile.store-selected`），重启不丢。
+
+> 为什么还留着「自动选择 / 日本自动」这些？因为 ChatGPT / Gemini 对节点地区敏感（尤其 Gemini 对机房 IP 更挑），留着自动组可以在「懒得挑」和「必须挑」之间切换。
+
+### 规则顺序（关键）
+
+AI 域名全部属于境外域名，会被 `geosite-geolocation-!cn → 默认代理` 命中。**新增规则必须排在那条之前**，否则永远轮不到：
+
+- sing-box：插在 `network: icmp` 之后、`photos.googleapis.com` 那条之前；
+- mihomo：插在 `RULE-SET,ai,🚀 默认代理` 之前。
+
+### 域名来源
+
+| 服务 | 规则集 | 显式兜底域名 |
+|---|---|---|
+| ChatGPT | `geosite-openai` / `openai.mrs` | `chatgpt.com`、`openai.com`、`oaistatic.com`、`oaiusercontent.com`、`sora.com`、`openai.azure.com`、`chatgpt.livekit.cloud`、`openaicom-*.azurefd.net`、`openaicomproductionae4b.blob.core.windows.net`、`openaiapi-site.azureedge.net`、`production-openaicom-storage.azureedge.net` |
+| Gemini | `geosite-google-gemini` / `google-gemini.mrs` | `gemini.google.com`、`gemini.google`、`bard.google.com`、`aistudio.google.com`、`makersuite.google.com`、`notebooklm.google.com`、`labs.google`、`deepmind.google`、`deepmind.com`、`generativelanguage.googleapis.com`、`aiplatform.googleapis.com`、`aisandbox-pa.googleapis.com`、`proactivebackend-pa.googleapis.com`、`geller-pa.googleapis.com`、`alkalimakersuite-pa.clients6.google.com`、`webchannel-alkalimakersuite-pa.clients6.google.com` |
+
+规则集管「全」，显式域名管「稳」：规则集没跟上的新域名（OpenAI 换 CDN 很勤），靠显式列表兜住。
+
+### 为什么 Gemini 组不写 `google.com`
+
+写了 `google.com` 会把 Google 搜索、Gmail 一起拽进 Gemini 组，而且 `photos.googleapis.com` 那条「谷歌相册」规则会失效（相册上传又回到 Gemini 的节点上）。所以只列 Gemini 相关的具体子域，`googleapis.com` 也只列 `generativelanguage` / `aiplatform` 这几个。
+
+### 校验
+
+- 三份 sing-box 模板：`sing-box check`（v1.14.4）通过。校验前需给空组填入任一节点并去掉仅 Linux 支持的 `auto_redirect`，与之前各节做法一致。
+- `mihomo-merge.yaml`：YAML 结构校验通过，10 个策略组 / 41 条规则 / 25 个 rule-provider，所有 `RULE-SET` 与组名引用均可解析。
+- 新增的四个规则集地址（`geosite-openai.srs`、`geosite-google-gemini.srs`、`openai.mrs`、`google-gemini.mrs`）均返回 200。
+
+### 回滚
+
+删掉两个策略组 + 那 4 条路由规则 + `rule_set` 里追加的两个 tag 即可，其它规则不受影响。

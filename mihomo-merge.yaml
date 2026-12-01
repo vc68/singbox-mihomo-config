@@ -141,6 +141,9 @@ proxy-groups:
   # 谷歌相册：手动选择。原来是 url-test（自动测速），节点由内核挑，面板上改不了。
   # 改成 select 后，节点全部列出来，你自己点哪个走哪个；配合 profile.store-selected 会记住选择。
   - {name: 🖼️ 谷歌相册, type: select, include-all: true, filter: "^((?!(直连|DIRECT|剩余流量|距离下次重置剩余|套餐到期)).)*$"}
+  # ChatGPT / Gemini：单独分组，select = 自己点节点，配合 profile.store-selected 会记住选择
+  - {name: 🤖 ChatGPT, type: select, include-all: true, filter: "^((?!(直连|DIRECT|剩余流量|距离下次重置剩余|套餐到期)).)*$"}
+  - {name: ✨ Gemini, type: select, include-all: true, filter: "^((?!(直连|DIRECT|剩余流量|距离下次重置剩余|套餐到期)).)*$"}
   - {name: 🌐 全部节点, type: select, include-all: true, filter: "^((?!(直连|DIRECT|剩余流量|距离下次重置剩余|套餐到期)).)*$"}
   - {name: 🐟 漏网之鱼, type: select, proxies: [🌐 全部节点, 🐌 0.1倍率节点, 🚀 默认代理, ♻️ 自动选择, 🇯🇵 日本节点, 🇸🇬 新加坡节点, 🖼️ 谷歌相册, DIRECT]}
 
@@ -156,6 +159,17 @@ rules:
   - DOMAIN-SUFFIX,qichiyu.com,🚀 默认代理
   - RULE-SET,twitter,🚀 默认代理
   - RULE-SET,pixiv,🚀 默认代理
+  # ChatGPT / Gemini 单独走自己的组，必须在 RULE-SET,ai 之前，否则会被 ai 规则先命中
+  - RULE-SET,openai_domain,🤖 ChatGPT
+  - DOMAIN-SUFFIX,chatgpt.com,🤖 ChatGPT
+  - DOMAIN-SUFFIX,openai.com,🤖 ChatGPT
+  - DOMAIN-SUFFIX,oaistatic.com,🤖 ChatGPT
+  - DOMAIN-SUFFIX,oaiusercontent.com,🤖 ChatGPT
+  - DOMAIN-SUFFIX,sora.com,🤖 ChatGPT
+  - RULE-SET,gemini_domain,✨ Gemini
+  - DOMAIN-SUFFIX,gemini.google.com,✨ Gemini
+  - DOMAIN-SUFFIX,aistudio.google.com,✨ Gemini
+  - DOMAIN-SUFFIX,generativelanguage.googleapis.com,✨ Gemini
   - RULE-SET,ai,🚀 默认代理
   - RULE-SET,github_domain,🚀 默认代理
   - RULE-SET,youtube_domain,🚀 默认代理
@@ -191,6 +205,8 @@ rule-anchor:
 rule-providers:
   private_domain: { <<: *domain, url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/private.mrs"}
   ai: { <<: *domain, url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/category-ai-!cn.mrs" }
+  openai_domain: { <<: *domain, url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/openai.mrs" }
+  gemini_domain: { <<: *domain, url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/google-gemini.mrs" }
   youtube_domain: { <<: *domain, url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/youtube.mrs"}
   google_domain: { <<: *domain, url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/google.mrs"}
   github_domain: { <<: *domain, url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/github.mrs"}

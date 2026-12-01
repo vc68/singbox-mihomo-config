@@ -224,6 +224,32 @@
       ]
     },
     {
+      "tag": "ChatGPT",
+      "type": "selector",
+      "outbounds": [
+        "默认代理",
+        "自动选择",
+        "新加坡自动",
+        "日本自动",
+        "美国自动",
+        "手动选择",
+        "直连"
+      ]
+    },
+    {
+      "tag": "Gemini",
+      "type": "selector",
+      "outbounds": [
+        "默认代理",
+        "自动选择",
+        "新加坡自动",
+        "日本自动",
+        "美国自动",
+        "手动选择",
+        "直连"
+      ]
+    },
+    {
       "tag": "手动选择",
       "type": "selector",
       "outbounds": []
@@ -238,6 +264,8 @@
         "新加坡自动",
         "日本自动",
         "美国自动",
+        "ChatGPT",
+        "Gemini",
         "谷歌相册",
         "手动选择",
         "直连"
@@ -350,6 +378,55 @@
         "outbound": "直连"
       },
       {
+        "rule_set": "geosite-openai",
+        "action": "route",
+        "outbound": "ChatGPT"
+      },
+      {
+        "domain_suffix": [
+          "chatgpt.com",
+          "openai.com",
+          "oaistatic.com",
+          "oaiusercontent.com",
+          "sora.com",
+          "openai.azure.com",
+          "chatgpt.livekit.cloud",
+          "openaicom-api-bdcpf8c6d2e9atf6.z01.azurefd.net",
+          "openaicomproductionae4b.blob.core.windows.net",
+          "openaiapi-site.azureedge.net",
+          "production-openaicom-storage.azureedge.net"
+        ],
+        "action": "route",
+        "outbound": "ChatGPT"
+      },
+      {
+        "rule_set": "geosite-google-gemini",
+        "action": "route",
+        "outbound": "Gemini"
+      },
+      {
+        "domain_suffix": [
+          "gemini.google.com",
+          "gemini.google",
+          "bard.google.com",
+          "aistudio.google.com",
+          "makersuite.google.com",
+          "notebooklm.google.com",
+          "labs.google",
+          "deepmind.google",
+          "deepmind.com",
+          "generativelanguage.googleapis.com",
+          "aiplatform.googleapis.com",
+          "aisandbox-pa.googleapis.com",
+          "proactivebackend-pa.googleapis.com",
+          "geller-pa.googleapis.com",
+          "alkalimakersuite-pa.clients6.google.com",
+          "webchannel-alkalimakersuite-pa.clients6.google.com"
+        ],
+        "action": "route",
+        "outbound": "Gemini"
+      },
+      {
         "domain_suffix": [
           "photos.googleapis.com",
           "photos.google.com",
@@ -417,7 +494,9 @@
           "geosite-cn",
           "geosite-geolocation-cn",
           "geosite-geolocation-!cn",
-          "geosite-category-ads-all"
+          "geosite-category-ads-all",
+          "geosite-openai",
+          "geosite-google-gemini"
         ],
         "type": "remote",
         "format": "binary",

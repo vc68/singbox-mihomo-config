@@ -78,6 +78,17 @@ for (const ob of config.outbounds || []) {
   log(`🕳 ${ob.tag} 注入 ${tags.length} 个节点`)
 }
 
+// ---------- 4.5 AI 组：保留预设策略，再追加全部节点 ----------
+// ChatGPT / Gemini 组除了「自动选择 / 手动选择」这些预设项，
+// 还直接把每个节点列出来，面板上点一下就能指定，不用先进「手动选择」
+const APPEND_ALL = ['ChatGPT', 'Gemini']
+for (const ob of config.outbounds || []) {
+  if (!APPEND_ALL.includes(ob.tag)) continue
+  const preset = Array.isArray(ob.outbounds) ? ob.outbounds : []
+  ob.outbounds = [...new Set([...preset, ...nodes.map(n => n.tag)])]
+  log(`➕ ${ob.tag} 追加 ${nodes.length} 个节点（共 ${ob.outbounds.length} 项）`)
+}
+
 // 空组兜底：任何空的 urltest / selector 都用全部节点，
 // 避免模板新增了组但这里漏配 RULES 时出现空组，导致 sing-box 启动报 missing tags
 for (const ob of config.outbounds || []) {
