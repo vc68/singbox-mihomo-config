@@ -134,10 +134,10 @@ dns:
 # 出口用内置 DIRECT，不依赖名为"直连"的自定义节点，换客户端也不会报错。
 proxy-groups:
   - {name: 🚀 默认代理, type: select, proxies: [🌐 全部节点, 🐌 0.1倍率节点, ♻️ 自动选择, 🇯🇵 日本节点, 🇸🇬 新加坡节点, 🖼️ 谷歌相册, DIRECT]}
-  - {name: 🐌 0.1倍率节点, type: url-test, url: https://www.gstatic.com/generate_204, include-all: true, tolerance: 20, interval: 180, filter: "(?=.*0\\.1)^((?!(剩余流量|距离下次重置剩余|套餐到期)).)*$"}
-  - {name: ♻️ 自动选择, type: url-test, url: https://www.gstatic.com/generate_204, include-all: true, tolerance: 20, interval: 180, filter: "^((?!(直连|DIRECT|剩余流量|距离下次重置剩余|套餐到期)).)*$"}
-  - {name: 🇯🇵 日本节点, type: url-test, url: https://www.gstatic.com/generate_204, include-all: true, tolerance: 20, interval: 180, filter: "(?i)(日本|Japan|JP|东京|大阪|Tokyo|Osaka|NRT|KIX|🇯🇵)"}
-  - {name: 🇸🇬 新加坡节点, type: url-test, url: https://www.gstatic.com/generate_204, include-all: true, tolerance: 20, interval: 180, filter: "(?i)(新加坡|狮城|Singapore|SG|🇸🇬)"}
+  - {name: 🐌 0.1倍率节点, type: url-test, url: http://cp.cloudflare.com/generate_204, include-all: true, tolerance: 20, interval: 180, filter: "(?=.*0\\.1)^((?!(剩余流量|距离下次重置剩余|套餐到期)).)*$"}
+  - {name: ♻️ 自动选择, type: url-test, url: http://cp.cloudflare.com/generate_204, include-all: true, tolerance: 20, interval: 180, filter: "^((?!(直连|DIRECT|剩余流量|距离下次重置剩余|套餐到期)).)*$"}
+  - {name: 🇯🇵 日本节点, type: url-test, url: http://cp.cloudflare.com/generate_204, include-all: true, tolerance: 20, interval: 180, filter: "(?i)(日本|Japan|JP|东京|大阪|Tokyo|Osaka|NRT|KIX|🇯🇵)"}
+  - {name: 🇸🇬 新加坡节点, type: url-test, url: http://cp.cloudflare.com/generate_204, include-all: true, tolerance: 20, interval: 180, filter: "(?i)(新加坡|狮城|Singapore|SG|🇸🇬)"}
   # 谷歌相册：手动选择。原来是 url-test（自动测速），节点由内核挑，面板上改不了。
   # 改成 select 后，节点全部列出来，你自己点哪个走哪个；配合 profile.store-selected 会记住选择。
   - {name: 🖼️ 谷歌相册, type: select, include-all: true, filter: "^((?!(直连|DIRECT|剩余流量|距离下次重置剩余|套餐到期)).)*$"}
@@ -149,6 +149,25 @@ proxy-groups:
 
 # ---------- 分流规则 ----------
 rules:
+  # ===== 拦截 PCDN（P2P CDN），强制走官方 CDN =====
+  # 实测：B站视频 77% 流量走 mcdn.bilivideo.cn:8082 + edge.mountaintoys.cn:4483，
+  # 官方 CDN 只占 3%。拦掉 PCDN 后播放器会回落到官方 CDN（cn-*.bilivideo.com）。
+  #
+  # bilivideo.cn（.cn 域名）是 B站 PCDN 专用域，官方视频走 bilivideo.com（.com），两者不冲突。
+  # mcdn.bilivideo.cn、p2p.bilivideo.cn 等都在 .cn 下，一条 suffix 全包。
+  - DOMAIN-SUFFIX,bilivideo.cn,REJECT
+  # edge.mountaintoys.cn：B站另一家 PCDN 厂商（实测端口 4483）
+  - DOMAIN-SUFFIX,edge.mountaintoys.cn,REJECT
+  # bvc.bilivideo.com：PCDN 备选域，只拦这个子域，不要拦整个 bilivideo.com
+  - DOMAIN-SUFFIX,bvc.bilivideo.com,REJECT
+  # 虎牙：实测直播走官方 hs.flv.huya.com，PCDN 只用于弹幕（流量几十 KB，无害）。
+  # 要连弹幕 P2P 一起拦就取消下一行注释：
+  # - DOMAIN-SUFFIX,p2p.huya.com,REJECT
+  # 注意：绝对不要拦 va.huya.com（WebSocket 信令，拦了弹幕和 IM 全断）
+  #
+  # 位置很关键：必须排在 RULE-SET,cn_domain,DIRECT 之前，
+  # 否则这些国内域名先被 cn_domain 命中走直连，REJECT 永远轮不到。
+
   # 机场订阅域名走「自动选择」：不走手动节点，避免指到挂掉的节点导致拉不到订阅
   - DOMAIN-SUFFIX,xn--cp3a08l.com,♻️ 自动选择
   - DOMAIN-SUFFIX,赔钱.com,♻️ 自动选择

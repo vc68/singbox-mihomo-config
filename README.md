@@ -388,3 +388,53 @@ GLOBAL    selector → 默认代理 / 自动选择 / 手动选择 / 直连
 - `singbox-template.js`：`node --check` 通过。
 - 未跑 `sing-box check`（需填入节点 + 去掉 Linux 专属 `auto_redirect`），逻辑改动仅为删组与改引用。
 
+---
+
+## 十三、拦截 PCDN + 更换测速地址（2026-12-05 更新）
+
+### 实测：B站视频确实走 PCDN
+
+在 mihomo 内核（Nikki）上采样 36 秒，按连接实际下载字节统计：
+
+| 主机 | 端口 | 流量占比 | 性质 |
+|---|---|---|---|
+| `xy180x97x222x54xy.mcdn.bilivideo.cn` | 8082 | **77.4%** | PCDN（主机名里编着 IP：180.97.222.54） |
+| `mbf909o.edge.mountaintoys.cn` | 4483 | **19.2%** | PCDN（另一家厂商） |
+| `bimp.hdslb.com` | 443 | 3.5% | 官方（上报统计） |
+
+虎牙同一时段**没有**走视频 PCDN：`hs.flv.huya.com`（官方 FLV）稳定 0.55Mbps，`al-dm.p2p.huya.com` 只有 0.03MB（那是弹幕 P2P，不是视频）。
+
+### 改动清单
+
+| 文件 | 位置 | 改动 |
+|---|---|---|
+| `mihomo-merge.yaml` | `rules` 顶部 | 新增 3 条 `REJECT`：`bilivideo.cn`、`edge.mountaintoys.cn`、`bvc.bilivideo.com` |
+| `mihomo-merge.yaml` | 4 个 `url-test` 组 | `url` 由 `https://www.gstatic.com/generate_204` 改为 `http://cp.cloudflare.com/generate_204` |
+
+### 为什么用 `bilivideo.cn` 而不是具体域名
+
+`mcdn.bilivideo.cn`、`p2p.bilivideo.cn` 等 PCDN 域全在 **`.cn`** 下，而官方视频走 **`bilivideo.com`（`.com`）**。一条 `DOMAIN-SUFFIX,bilivideo.cn` 就能覆盖全部 PCDN 域，且不会误伤官方 CDN。
+
+### 为什么测速地址换成 Cloudflare
+
+- `cp.cloudflare.com/generate_204` 是 anycast，全球都有节点，任何地区的落地都能就近命中；
+- 返回 204 无 body，开销最小；
+- Google 系地址（`gstatic` / `clients3`）在国内直连不可达，一旦某个组的出口是 DIRECT 或家宽落地，测速会全部超时，节点被误判为不可用。
+
+### 注意事项
+
+1. **位置必须在 `RULE-SET,cn_domain,DIRECT` 之前**。这些是国内域名，排在后面会被 `cn_domain` 先命中走直连，`REJECT` 永远轮不到。
+2. **不要拦 `bilivideo.com`**（官方 CDN），只拦 `.cn` 和 `bvc.bilivideo.com`。
+3. **不要拦 `va.huya.com`**（WebSocket 信令），拦了弹幕和 IM 全断。
+4. 拦截后播放器会收到 RST，自动回落到官方 CDN。个别冷门高清视频官方节点带宽不足时可能变慢，这是拦 PCDN 的固有代价。
+5. **Nikki 实际拉的订阅不是本仓库的 yaml**，而是 Sub-Store 里的静态文件（`/api/file/自己mihome`）。改完本文件后，还要把这三条规则同步进 Sub-Store 那个文件，否则重启 Nikki 不会生效。
+
+### 验证
+
+```sh
+# 播放 B站视频后，PCDN 连接数应为 0
+curl -s http://192.168.2.100:9090/connections | grep -o "mcdn\.bilivideo\.cn" | wc -l
+
+# 官方 CDN 应占大头
+curl -s http://192.168.2.100:9090/connections | grep -o "cn-[a-z0-9-]*\.bilivideo\.com" | head
+```
