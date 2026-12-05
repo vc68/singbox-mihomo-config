@@ -409,17 +409,26 @@ GLOBAL    selector → 默认代理 / 自动选择 / 手动选择 / 直连
 | 文件 | 位置 | 改动 |
 |---|---|---|
 | `mihomo-merge.yaml` | `rules` 顶部 | 新增 3 条 `REJECT`：`bilivideo.cn`、`edge.mountaintoys.cn`、`bvc.bilivideo.com` |
-| `mihomo-merge.yaml` | 4 个 `url-test` 组 | `url` 由 `https://www.gstatic.com/generate_204` 改为 `http://cp.cloudflare.com/generate_204` |
+| `mihomo-merge.yaml` | 4 个 `url-test` 组 | `url` 由 `https://www.gstatic.com/generate_204` 改为 `http://www.google.com/generate_204` |
 
 ### 为什么用 `bilivideo.cn` 而不是具体域名
 
 `mcdn.bilivideo.cn`、`p2p.bilivideo.cn` 等 PCDN 域全在 **`.cn`** 下，而官方视频走 **`bilivideo.com`（`.com`）**。一条 `DOMAIN-SUFFIX,bilivideo.cn` 就能覆盖全部 PCDN 域，且不会误伤官方 CDN。
 
-### 为什么测速地址换成 Cloudflare
+### 为什么测速地址必须用「国内不可达」的
 
-- `cp.cloudflare.com/generate_204` 是 anycast，全球都有节点，任何地区的落地都能就近命中；
+`url-test` 的判定逻辑是「这个地址能不能通」——**如果测速地址在国内也能访问，那节点挂了、或者出口落到 DIRECT / 家宽落地，一样会返回 204 被判成「可用」，测速结果就失去意义**。
+
+所以必须挑一个被墙的地址，只有真正能出境的节点才通过。
+
+选用 `http://www.google.com/generate_204`：
+
+- 国内 DNS 污染 + IP 阻断，直连必然失败，能准确区分「真能出去」和「假可用」；
 - 返回 204 无 body，开销最小；
-- Google 系地址（`gstatic` / `clients3`）在国内直连不可达，一旦某个组的出口是 DIRECT 或家宽落地，测速会全部超时，节点被误判为不可用。
+- 明文 HTTP，比 HTTPS 少一次 TLS 握手，测出来的延迟更接近纯网络 RTT；
+- 是 Clash / mihomo 生态最常用的地址，各家面板都认。
+
+列表里其他地址为什么不用：`cp.cloudflare.com`、`captive.apple.com`、`msftconnecttest.com`、`v2ex.com` 在国内都能直连；`http.cat`、`httpbin.org` 也不稳定被墙。Facebook / Twitter 那两条同样被墙，但需要 HTTPS 且部分节点会撞到反爬，不如 Google 这条干净。
 
 ### 注意事项
 
@@ -427,7 +436,7 @@ GLOBAL    selector → 默认代理 / 自动选择 / 手动选择 / 直连
 2. **不要拦 `bilivideo.com`**（官方 CDN），只拦 `.cn` 和 `bvc.bilivideo.com`。
 3. **不要拦 `va.huya.com`**（WebSocket 信令），拦了弹幕和 IM 全断。
 4. 拦截后播放器会收到 RST，自动回落到官方 CDN。个别冷门高清视频官方节点带宽不足时可能变慢，这是拦 PCDN 的固有代价。
-5. **Nikki 实际拉的订阅不是本仓库的 yaml**，而是 Sub-Store 里的静态文件（`/api/file/自己mihome`）。改完本文件后，还要把这三条规则同步进 Sub-Store 那个文件，否则重启 Nikki 不会生效。
+5. Sub-Store 会自动拉取本仓库的更新，推上来之后在 Nikki 里点「更新订阅」即可生效，不需要手工同步。
 
 ### 验证
 
