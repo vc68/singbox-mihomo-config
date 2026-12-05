@@ -362,7 +362,7 @@ GLOBAL    selector → 默认代理 / 自动选择 / 手动选择 / 直连
 |---|---|---|
 | 三份 sing-box 模板 | `outbounds` | 删除上表 7 个组；`默认代理`、`GLOBAL` 的 `outbounds` 列表同步收缩 |
 | 三份 sing-box 模板 | `route.rules` | 删除 `geosite-openai`、`openai` 域名、`geosite-google-gemini`、`gemini` 域名共 4 条规则 |
-| 三份 sing-box 模板 | `route.rules` | `photos.googleapis.com` 等 3 个相册域名：`谷歌相册` → `直连` |
+| 三份 sing-box 模板 | `route.rules` | `photos.googleapis.com` 等 3 个相册域名：`谷歌相册` → `默认代理` |
 | 三份 sing-box 模板 | `route.rule_set` | `tag` 列表去掉 `geosite-openai`、`geosite-google-gemini` |
 | 三份 sing-box 模板 | `route.final` | `漏网之鱼` → `默认代理` |
 | `singbox-template.js` | 注入阶段 | `RULES` 只剩 `自动选择` / `手动选择`；删除 `APPEND_ALL`（ChatGPT/Gemini 追加节点）与地区正则 |
@@ -371,7 +371,9 @@ GLOBAL    selector → 默认代理 / 自动选择 / 手动选择 / 直连
 
 1. **`route.final`**：原来指向 `漏网之鱼`，组删了不改会直接 `missing tags` 启动失败，改为 `默认代理`。
 2. **`GLOBAL` / `默认代理` 的成员列表**：selector 里挂着已删除的 tag 同样会报 `missing tags`。
-3. **谷歌相册域名**：原来 `outbound: "谷歌相册"`，组没了会报错；改成 `直连` 后行为不变（该组本来就只含直连）。
+3. **谷歌相册域名**：原来 `outbound: "谷歌相册"`，组没了会报错，改为 **`默认代理`**。
+   ⚠️ 注意不能改成 `直连`：模板里 `谷歌相册` 组虽然只写了 `["直连"]` 一项，但注入脚本的 `RULES` 里有一条 `['谷歌相册', R_ALL]`，**运行时会用全部节点覆盖这个列表**，实际走的是代理节点。改成直连等于让相册上传走墙内直连，直接打不开。
+   现在相册域名跟随「默认代理」的当前选择；上传对节点挑的时候，把「默认代理」切到「手动选择」再挑节点即可。
 4. **AI 规则**：`geosite-openai` / `geosite-google-gemini` 两条规则和对应的 `rule_set` tag 一起删。删掉后 ChatGPT / Gemini 域名会被后面的 `geosite-geolocation-!cn → 默认代理` 命中，**仍然走代理**，只是不再有独立分组。
 
 ### 范围说明

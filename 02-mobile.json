@@ -295,7 +295,7 @@
           "photoslibrary.googleapis.com"
         ],
         "action": "route",
-        "outbound": "直连"
+        "outbound": "默认代理"
       },
       {
         "domain_suffix": [
