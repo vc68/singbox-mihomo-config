@@ -2,7 +2,7 @@
 // 通用 sing-box 节点注入脚本
 //
 // 功能（跟原版 template.js 一致）：
-//   读模板 JSON → 把机场节点按地区填进对应的空组 → 输出
+//   读模板 JSON → 把机场节点填进「自动选择 / 手动选择」两个空组 → 输出
 //
 // 不做什么：
 //   ❌ 不改 clash_api / external_ui（面板完全由模板 JSON 决定）
@@ -55,18 +55,12 @@ if (!nodes.length) {
 }
 
 // ---------- 3. 组名 → 节点筛选正则 ----------
+// 现在只保留两个组：自动选择（url-test）和手动选择（select）
 const R_ALL = String.raw`^(?!.*(?:官网|剩余|流量|套餐|免费|订阅|到期时间|直连|GB|Expire Date|Traffic|ExpireDate)).*`
-const R_SG  = String.raw`^(?!.*(?:ZJ|zijian|自建)).*(新加坡|坡|狮城|SG|Singapore)`
-const R_JP  = String.raw`^(?!.*(?:ZJ|zijian|自建)).*(🇯🇵|JP|jp|日本|日|Japan)`
-const R_US  = String.raw`^(?!.*(?:ZJ|zijian|自建|AUS|RUS)).*(🇺🇸|US|us|美国|美|United States)`
 
 const RULES = [
-  ['自动选择',   new RegExp(R_ALL, 'i')],
-  ['新加坡自动', new RegExp(R_SG, 'i')],
-  ['日本自动',   new RegExp(R_JP, 'i')],
-  ['美国自动',   new RegExp(R_US, 'i')],
-  ['谷歌相册',   new RegExp(R_ALL, 'i')],
-  ['手动选择',   new RegExp(R_ALL, 'i')],
+  ['自动选择', new RegExp(R_ALL, 'i')],
+  ['手动选择', new RegExp(R_ALL, 'i')],
 ]
 
 // ---------- 4. 注入 ----------
@@ -78,18 +72,8 @@ for (const ob of config.outbounds || []) {
   log(`🕳 ${ob.tag} 注入 ${tags.length} 个节点`)
 }
 
-// ---------- 4.5 AI 组：保留预设策略，再追加全部节点 ----------
-// ChatGPT / Gemini 组除了「自动选择 / 手动选择」这些预设项，
-// 还直接把每个节点列出来，面板上点一下就能指定，不用先进「手动选择」
-const APPEND_ALL = ['ChatGPT', 'Gemini']
-for (const ob of config.outbounds || []) {
-  if (!APPEND_ALL.includes(ob.tag)) continue
-  const preset = Array.isArray(ob.outbounds) ? ob.outbounds : []
-  ob.outbounds = [...new Set([...preset, ...nodes.map(n => n.tag)])]
-  log(`➕ ${ob.tag} 追加 ${nodes.length} 个节点（共 ${ob.outbounds.length} 项）`)
-}
-
-// 空组兜底：任何空的 urltest / selector 都用全部节点，
+// ---------- 4.5 空组兜底 ----------
+// 任何空的 urltest / selector 都用全部节点，
 // 避免模板新增了组但这里漏配 RULES 时出现空组，导致 sing-box 启动报 missing tags
 for (const ob of config.outbounds || []) {
   if (ob.type !== 'urltest' && ob.type !== 'selector') continue

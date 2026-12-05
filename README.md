@@ -117,21 +117,14 @@ https://gh-proxy.com/https://raw.githubusercontent.com/vc68/singbox-mihomo-confi
 三份模板都是「空壳」，策略组里没有节点，节点由注入脚本填。
 
 ```
-默认代理    selector → 自动选择 / 新加坡自动 / 日本自动 / 美国自动 / 谷歌相册 / 手动选择 / 直连
-漏网之鱼    selector → 默认代理 / 自动选择 / 新加坡自动 / 日本自动 / 美国自动 / 谷歌相册 / 手动选择 / 直连
-自动选择    urltest  全部节点
-新加坡自动  urltest  名称含 新加坡 / 狮城 / SG / Singapore
-日本自动    urltest  名称含 日本 / 东京 / 大阪 / JP / Japan
-美国自动    urltest  名称含 美国 / 洛杉矶 / US / United States
-谷歌相册    selector 全部节点（手动选，不自动测速）
-ChatGPT     selector 预设策略 + 全部节点（手动选）
-Gemini      selector 预设策略 + 全部节点（手动选）
-手动选择    selector 全部节点
-GLOBAL      selector 全部
+默认代理    selector → 自动选择 / 手动选择 / 直连
+自动选择    urltest  全部节点（自动测速）
+手动选择    selector 全部节点（自己点）
+GLOBAL      selector → 默认代理 / 自动选择 / 手动选择 / 直连
 直连        direct
 ```
 
-> 谷歌相册组是 **手动选择**（sing-box `selector` / mihomo `select`），不是自动测速。原因：相册上传对节点很挑，测速结果和实际上传成功率经常不一致，交给内核自动挑反而更难用。mihomo 侧配合 `profile.store-selected` 会记住你选的节点。
+> 2026-12-05 起精简：删掉 `漏网之鱼`、`新加坡自动`、`日本自动`、`美国自动`、`谷歌相册`、`ChatGPT`、`Gemini`，面板上只剩「默认代理」一个可选入口，进去再挑「自动选择 / 手动选择 / 直连」。详见第十二节。
 
 ---
 
@@ -276,6 +269,8 @@ kuaishou.com  ks-cdn.com
 
 ## 十一、ChatGPT / Gemini 独立分流 + 手动选节点（2026-12-01 更新）
 
+> ⚠️ **本节内容已在 2026-12-05 整体回退**（sing-box 侧），保留仅作历史记录。原因见第十二节。
+
 ### 改动清单
 
 | 文件 | 位置 | 改动 |
@@ -332,3 +327,62 @@ AI 域名全部属于境外域名，会被 `geosite-geolocation-!cn → 默认�
 ### 回滚
 
 删掉两个策略组 + 那 4 条路由规则 + `rule_set` 里追加的两个 tag 即可，其它规则不受影响。
+
+---
+
+## 十二、精简策略组：只留「默认代理」（2026-12-05 更新）
+
+面板上能手动选的组太多，实际只用「默认代理 → 手动选择」。这一节把 sing-box 侧多余的组全部删掉，**回退第十一节**。
+
+### 删除的 outbound
+
+| 组 | 原类型 | 删除原因 |
+|---|---|---|
+| `漏网之鱼` | selector | 与「默认代理」功能重叠，`route.final` 直接用默认代理 |
+| `新加坡自动` | urltest | 地区自动组，用不上 |
+| `日本自动` | urltest | 同上 |
+| `美国自动` | urltest | 同上 |
+| `谷歌相册` | selector | 组内只有「直连」一项，等于多余的一层 |
+| `ChatGPT` | selector | 独立分流组，流量交给默认代理即可 |
+| `Gemini` | selector | 同上 |
+
+### 保留的 outbound
+
+```
+默认代理  selector → 自动选择 / 手动选择 / 直连
+自动选择  urltest  全部节点
+手动选择  selector 全部节点
+GLOBAL    selector → 默认代理 / 自动选择 / 手动选择 / 直连
+直连      direct
+```
+
+### 改动清单
+
+| 文件 | 位置 | 改动 |
+|---|---|---|
+| 三份 sing-box 模板 | `outbounds` | 删除上表 7 个组；`默认代理`、`GLOBAL` 的 `outbounds` 列表同步收缩 |
+| 三份 sing-box 模板 | `route.rules` | 删除 `geosite-openai`、`openai` 域名、`geosite-google-gemini`、`gemini` 域名共 4 条规则 |
+| 三份 sing-box 模板 | `route.rules` | `photos.googleapis.com` 等 3 个相册域名：`谷歌相册` → `直连` |
+| 三份 sing-box 模板 | `route.rule_set` | `tag` 列表去掉 `geosite-openai`、`geosite-google-gemini` |
+| 三份 sing-box 模板 | `route.final` | `漏网之鱼` → `默认代理` |
+| `singbox-template.js` | 注入阶段 | `RULES` 只剩 `自动选择` / `手动选择`；删除 `APPEND_ALL`（ChatGPT/Gemini 追加节点）与地区正则 |
+
+### 必须一起改的引用（否则起不来）
+
+1. **`route.final`**：原来指向 `漏网之鱼`，组删了不改会直接 `missing tags` 启动失败，改为 `默认代理`。
+2. **`GLOBAL` / `默认代理` 的成员列表**：selector 里挂着已删除的 tag 同样会报 `missing tags`。
+3. **谷歌相册域名**：原来 `outbound: "谷歌相册"`，组没了会报错；改成 `直连` 后行为不变（该组本来就只含直连）。
+4. **AI 规则**：`geosite-openai` / `geosite-google-gemini` 两条规则和对应的 `rule_set` tag 一起删。删掉后 ChatGPT / Gemini 域名会被后面的 `geosite-geolocation-!cn → 默认代理` 命中，**仍然走代理**，只是不再有独立分组。
+
+### 范围说明
+
+- 本次只改 **sing-box 侧**（三份模板 + 注入脚本）。
+- `mihomo-merge.yaml` **未改**，里面仍有 `🇯🇵 日本节点`、`🇸🇬 新加坡节点`、`🖼️ 谷歌相册`、`🤖 ChatGPT`、`✨ Gemini`、`🐟 漏网之鱼`。需要同步精简时按同样思路删组 + 删对应 `rules` 行即可。
+- 空组兜底逻辑（`4.5`）保留：任何空的 `selector` / `urltest` 仍会回退成全部节点，防止以后加组忘了配 `RULES`。
+
+### 校验
+
+- 三份模板 JSON 解析通过；所有 `outbounds` 成员、`route.rules[].outbound`、`route.final`、`dns.servers[].detour` 引用均可解析（无悬空 tag）。
+- `singbox-template.js`：`node --check` 通过。
+- 未跑 `sing-box check`（需填入节点 + 去掉 Linux 专属 `auto_redirect`），逻辑改动仅为删组与改引用。
+
