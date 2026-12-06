@@ -447,3 +447,46 @@ curl -s http://192.168.2.100:9090/connections | grep -o "mcdn\.bilivideo\.cn" | 
 # 官方 CDN 应占大头
 curl -s http://192.168.2.100:9090/connections | grep -o "cn-[a-z0-9-]*\.bilivideo\.com" | head
 ```
+---
+
+## 十四、精简 mihomo 策略组（2026-12-06 更新）
+
+`mihomo-merge.yaml` 的策略组从 10 个精简到 5 个，只保留日常真正用到的。
+
+### 现在的组结构
+
+| 组 | 类型 | 说明 |
+|---|---|---|
+| 🚀 默认代理 | select | 所有非国内流量的出口（`MATCH` 落点），可选：自动选择 / 0.1倍率 / 美国手动 / DIRECT |
+| ♻️ 自动选择 | url-test | 全部 91 个节点自动测速 |
+| 🐌 0.1倍率节点 | url-test | 只挑名字带 `0.1` 的节点，26 个 |
+| 🇺🇸 美国手动 | select | 28 个美国节点，手动挑，**谷歌专用** |
+| 🔍 谷歌 | select | 谷歌全家桶入口，默认指向「美国手动」 |
+
+### 删除的组
+
+`🐟 漏网之鱼`、`🤖 ChatGPT`、`✨ Gemini`、`🖼️ 谷歌相册`、`🇯🇵 日本节点`、`🇸🇬 新加坡节点`、`🌐 全部节点`。
+
+对应规则一并处理：ChatGPT / Gemini 的独立规则删除（改由 `RULE-SET,ai` 和谷歌组兜底），谷歌相册的三条域名合并进谷歌组。
+
+### 谷歌全家桶统一走美国手动
+
+规则放在 `cn_domain` 之前，命中顺序：
+
+```
+RULE-SET,google_domain  → 🔍 谷歌
+RULE-SET,gemini_domain  → 🔍 谷歌
+RULE-SET,youtube_domain → 🔍 谷歌
+DOMAIN-SUFFIX google.com / googleapis.com / gstatic.com / googleusercontent.com
+              googlevideo.com / ggpht.com / gvt1.com / gvt2.com / gvt3.com
+              googleplay.com / withgoogle.com / android.com / photos.* → 🔍 谷歌
+RULE-SET,google_ip      → 🔍 谷歌
+```
+
+`gvt1/gvt2/gvt3.com` 是 Google Play 下载实际走的域名，不在 `geosite:google` 里，所以额外写死。
+
+### 注意
+
+- 「默认代理」默认选中「自动选择」；想省钱可以在面板上切到「0.1倍率节点」。
+- 「谷歌」组默认指向「美国手动」，美国节点全挂了可以临时切到「默认代理」。
+- 机场订阅域名（`xn--cp3a08l.com` 等）固定走「自动选择」，避免手动指到挂掉的节点导致拉不到订阅。

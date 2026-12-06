@@ -130,22 +130,19 @@ dns:
     - 'stun.l.google.com'
 
 # ---------- 代理组 ----------
-# 全部走 include-all，不写 use:，所以不需要任何 provider。
-# 出口用内置 DIRECT，不依赖名为"直连"的自定义节点，换客户端也不会报错。
+# 2026-12-06 精简：只保留「默认代理 / 自动选择 / 0.1倍率 / 美国手动 / 谷歌」
+# 已删除：漏网之鱼、ChatGPT、Gemini、谷歌相册、日本节点、新加坡节点、全部节点
 proxy-groups:
-  - {name: 🚀 默认代理, type: select, proxies: [🌐 全部节点, 🐌 0.1倍率节点, ♻️ 自动选择, 🇯🇵 日本节点, 🇸🇬 新加坡节点, 🖼️ 谷歌相册, DIRECT]}
-  - {name: 🐌 0.1倍率节点, type: url-test, url: http://www.google.com/generate_204, include-all: true, tolerance: 20, interval: 180, filter: "(?=.*0\\.1)^((?!(剩余流量|距离下次重置剩余|套餐到期)).)*$"}
+  # 默认出口：所有非国内流量走这里（MATCH 的落点，必须有）
+  - {name: 🚀 默认代理, type: select, proxies: [♻️ 自动选择, 🐌 0.1倍率节点, 🇺🇸 美国手动, DIRECT]}
+  # 自动选择：全部节点自动测速，挑最快的
   - {name: ♻️ 自动选择, type: url-test, url: http://www.google.com/generate_204, include-all: true, tolerance: 20, interval: 180, filter: "^((?!(直连|DIRECT|剩余流量|距离下次重置剩余|套餐到期)).)*$"}
-  - {name: 🇯🇵 日本节点, type: url-test, url: http://www.google.com/generate_204, include-all: true, tolerance: 20, interval: 180, filter: "(?i)(日本|Japan|JP|东京|大阪|Tokyo|Osaka|NRT|KIX|🇯🇵)"}
-  - {name: 🇸🇬 新加坡节点, type: url-test, url: http://www.google.com/generate_204, include-all: true, tolerance: 20, interval: 180, filter: "(?i)(新加坡|狮城|Singapore|SG|🇸🇬)"}
-  # 谷歌相册：手动选择。原来是 url-test（自动测速），节点由内核挑，面板上改不了。
-  # 改成 select 后，节点全部列出来，你自己点哪个走哪个；配合 profile.store-selected 会记住选择。
-  - {name: 🖼️ 谷歌相册, type: select, include-all: true, filter: "^((?!(直连|DIRECT|剩余流量|距离下次重置剩余|套餐到期)).)*$"}
-  # ChatGPT / Gemini：单独分组，select = 自己点节点，配合 profile.store-selected 会记住选择
-  - {name: 🤖 ChatGPT, type: select, include-all: true, filter: "^((?!(直连|DIRECT|剩余流量|距离下次重置剩余|套餐到期)).)*$"}
-  - {name: ✨ Gemini, type: select, include-all: true, filter: "^((?!(直连|DIRECT|剩余流量|距离下次重置剩余|套餐到期)).)*$"}
-  - {name: 🌐 全部节点, type: select, include-all: true, filter: "^((?!(直连|DIRECT|剩余流量|距离下次重置剩余|套餐到期)).)*$"}
-  - {name: 🐟 漏网之鱼, type: select, proxies: [🌐 全部节点, 🐌 0.1倍率节点, 🚀 默认代理, ♻️ 自动选择, 🇯🇵 日本节点, 🇸🇬 新加坡节点, 🖼️ 谷歌相册, DIRECT]}
+  # 0.1 倍率节点：自动测速，只挑名字里带 0.1 的
+  - {name: 🐌 0.1倍率节点, type: url-test, url: http://www.google.com/generate_204, include-all: true, tolerance: 20, interval: 180, filter: "(?=.*0\\.1)^((?!(剩余流量|距离下次重置剩余|套餐到期)).)*$"}
+  # 美国节点手动选：谷歌全家桶专用（商店 / Gemini / YouTube / 相册 / 搜索）
+  - {name: 🇺🇸 美国手动, type: select, include-all: true, filter: "(🇺🇸|美国|United States)"}
+  # 谷歌专用组：默认指向「美国手动」，需要时也能一键切回默认代理或直连
+  - {name: 🔍 谷歌, type: select, proxies: [🇺🇸 美国手动, 🚀 默认代理, DIRECT]}
 
 # ---------- 分流规则 ----------
 rules:
@@ -168,34 +165,43 @@ rules:
   # 位置很关键：必须排在 RULE-SET,cn_domain,DIRECT 之前，
   # 否则这些国内域名先被 cn_domain 命中走直连，REJECT 永远轮不到。
 
-  # 机场订阅域名走「自动选择」：不走手动节点，避免指到挂掉的节点导致拉不到订阅
+  # 机场订阅域名：固定走自动选择，避免指到挂掉的节点导致拉不到订阅
   - DOMAIN-SUFFIX,xn--cp3a08l.com,♻️ 自动选择
   - DOMAIN-SUFFIX,赔钱.com,♻️ 自动选择
   - DOMAIN-SUFFIX,pqjc.site,♻️ 自动选择
   - DOMAIN-SUFFIX,liangxin.xyz,♻️ 自动选择
+
   - RULE-SET,private_ip,DIRECT,no-resolve
   - RULE-SET,private_domain,DIRECT
+
+  # ===== 谷歌全家桶 → 🔍 谷歌（默认走美国手动）=====
+  # 规则集管「全」，显式域名管「稳」（商店下载走的 gvt1/gvt2 不在 geosite:google 里）
+  - RULE-SET,google_domain,🔍 谷歌
+  - RULE-SET,gemini_domain,🔍 谷歌
+  - RULE-SET,youtube_domain,🔍 谷歌
+  - DOMAIN-SUFFIX,google.com,🔍 谷歌
+  - DOMAIN-SUFFIX,googleapis.com,🔍 谷歌
+  - DOMAIN-SUFFIX,gstatic.com,🔍 谷歌
+  - DOMAIN-SUFFIX,googleusercontent.com,🔍 谷歌
+  - DOMAIN-SUFFIX,googlevideo.com,🔍 谷歌
+  - DOMAIN-SUFFIX,ggpht.com,🔍 谷歌
+  - DOMAIN-SUFFIX,gvt1.com,🔍 谷歌
+  - DOMAIN-SUFFIX,gvt2.com,🔍 谷歌
+  - DOMAIN-SUFFIX,gvt3.com,🔍 谷歌
+  - DOMAIN-SUFFIX,googleplay.com,🔍 谷歌
+  - DOMAIN-SUFFIX,withgoogle.com,🔍 谷歌
+  - DOMAIN-SUFFIX,android.com,🔍 谷歌
+  - DOMAIN-SUFFIX,photos.googleapis.com,🔍 谷歌
+  - DOMAIN-SUFFIX,photos.google.com,🔍 谷歌
+  - DOMAIN-SUFFIX,photoslibrary.googleapis.com,🔍 谷歌
+  - RULE-SET,google_ip,🔍 谷歌
+
+  # ===== 其余境外流量 → 🚀 默认代理 =====
   - DOMAIN-SUFFIX,qichiyu.com,🚀 默认代理
   - RULE-SET,twitter,🚀 默认代理
   - RULE-SET,pixiv,🚀 默认代理
-  # ChatGPT / Gemini 单独走自己的组，必须在 RULE-SET,ai 之前，否则会被 ai 规则先命中
-  - RULE-SET,openai_domain,🤖 ChatGPT
-  - DOMAIN-SUFFIX,chatgpt.com,🤖 ChatGPT
-  - DOMAIN-SUFFIX,openai.com,🤖 ChatGPT
-  - DOMAIN-SUFFIX,oaistatic.com,🤖 ChatGPT
-  - DOMAIN-SUFFIX,oaiusercontent.com,🤖 ChatGPT
-  - DOMAIN-SUFFIX,sora.com,🤖 ChatGPT
-  - RULE-SET,gemini_domain,✨ Gemini
-  - DOMAIN-SUFFIX,gemini.google.com,✨ Gemini
-  - DOMAIN-SUFFIX,aistudio.google.com,✨ Gemini
-  - DOMAIN-SUFFIX,generativelanguage.googleapis.com,✨ Gemini
   - RULE-SET,ai,🚀 默认代理
   - RULE-SET,github_domain,🚀 默认代理
-  - RULE-SET,youtube_domain,🚀 默认代理
-  - DOMAIN-SUFFIX,photos.googleapis.com,🖼️ 谷歌相册
-  - DOMAIN-SUFFIX,photos.google.com,🖼️ 谷歌相册
-  - DOMAIN-SUFFIX,photoslibrary.googleapis.com,🖼️ 谷歌相册
-  - RULE-SET,google_domain,🚀 默认代理
   - RULE-SET,onedrive_domain,🚀 默认代理
   - RULE-SET,microsoft_domain,🚀 默认代理
   - RULE-SET,apple_domain,DIRECT
@@ -204,13 +210,12 @@ rules:
   - RULE-SET,netflix_domain,🚀 默认代理
   - RULE-SET,paypal_domain,🚀 默认代理
   - RULE-SET,apple_ip,DIRECT
-  - RULE-SET,google_ip,🚀 默认代理
   - RULE-SET,netflix_ip,🚀 默认代理
   - RULE-SET,telegram_ip,🚀 默认代理
   - RULE-SET,geolocation-!cn,🚀 默认代理
   - RULE-SET,cn_domain,DIRECT
   - RULE-SET,cn_ip,DIRECT
-  - MATCH,🐟 漏网之鱼
+  - MATCH,🚀 默认代理
 
 # ---------- 规则集 ----------
 # type: http/file/inline   behavior: domain/ipcidr/classical   format: yaml/text/mrs
