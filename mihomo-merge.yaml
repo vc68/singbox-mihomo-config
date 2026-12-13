@@ -130,16 +130,18 @@ dns:
     - 'stun.l.google.com'
 
 # ---------- 代理组 ----------
-# 2026-12-13 精简：只保留「默认代理 / 自动选择 / 0.1倍率」
+# 2026-12-13 精简：只保留「默认代理 / 自动选择 / 手动选择 / 0.1倍率」
 # 已删除：漏网之鱼、ChatGPT、Gemini、谷歌相册、日本节点、新加坡节点、全部节点、美国手动、谷歌
 # 现在所有境外流量（含谷歌全家桶）统一走 🚀 默认代理，不再单独分组
 proxy-groups:
   # 默认出口：所有非国内流量走这里（MATCH 的落点，必须有）
-  - {name: 🚀 默认代理, type: select, proxies: [♻️ 自动选择, 🐌 0.1倍率节点, DIRECT]}
+  - {name: 🚀 默认代理, type: select, proxies: [♻️ 自动选择, 🖐 手动选择, 🐌 0.1倍率节点, DIRECT]}
   # 自动选择：全部节点自动测速，挑最快的
-  - {name: ♻️ 自动选择, type: url-test, url: http://www.google.com/generate_204, include-all: true, tolerance: 20, interval: 180, filter: "^((?!(直连|DIRECT|剩余流量|距离下次重置剩余|套餐到期)).)*$"}
+  - {name: ♻️ 自动选择, type: url-test, url: http://www.google.com/generate_204, include-all: true, tolerance: 20, interval: 180, filter: "^((?!(直连|DIRECT|剩余流量|距离下次重置剩余|套餐到期|流量已用完)).)*$"}
+  # 手动选择：全部节点自己点，不测速（机场的流量提示伪节点已用 filter 排除）
+  - {name: 🖐 手动选择, type: select, include-all: true, filter: "^((?!(直连|DIRECT|剩余流量|距离下次重置剩余|套餐到期|流量已用完)).)*$"}
   # 0.1 倍率节点：自动测速，只挑名字里带 0.1 的
-  - {name: 🐌 0.1倍率节点, type: url-test, url: http://www.google.com/generate_204, include-all: true, tolerance: 20, interval: 180, filter: "(?=.*0\\.1)^((?!(剩余流量|距离下次重置剩余|套餐到期)).)*$"}
+  - {name: 🐌 0.1倍率节点, type: url-test, url: http://www.google.com/generate_204, include-all: true, tolerance: 20, interval: 180, filter: "(?=.*0\\.1)^((?!(剩余流量|距离下次重置剩余|套餐到期|流量已用完)).)*$"}
 
 # ---------- 分流规则 ----------
 rules:
