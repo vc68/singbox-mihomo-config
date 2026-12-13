@@ -451,6 +451,8 @@ curl -s http://192.168.2.100:9090/connections | grep -o "cn-[a-z0-9-]*\.bilivide
 
 ## 十四、精简 mihomo 策略组（2026-12-06 更新）
 
+> ⚠️ 本节记录的是 2026-12-06 的中间状态，**已被第十五节取代**：`🇺🇸 美国手动` 和 `🔍 谷歌` 两个组随后也删掉了，谷歌全家桶统一并入「默认代理」。下面的内容保留作变更记录。
+
 `mihomo-merge.yaml` 的策略组从 10 个精简到 5 个，只保留日常真正用到的。
 
 ### 现在的组结构
@@ -490,3 +492,51 @@ RULE-SET,google_ip      → 🔍 谷歌
 - 「默认代理」默认选中「自动选择」；想省钱可以在面板上切到「0.1倍率节点」。
 - 「谷歌」组默认指向「美国手动」，美国节点全挂了可以临时切到「默认代理」。
 - 机场订阅域名（`xn--cp3a08l.com` 等）固定走「自动选择」，避免手动指到挂掉的节点导致拉不到订阅。
+
+---
+
+## 十五、再精简 mihomo 策略组：只留三个（2026-12-13 更新）
+
+`mihomo-merge.yaml` 的策略组从 5 个减到 3 个。谷歌全家桶不再单独分组，全部流量统一落「默认代理」。**回退第十四节**。
+
+### 现在的组结构
+
+| 组 | 类型 | 说明 |
+|---|---|---|
+| 🚀 默认代理 | select | 所有非国内流量的出口（`MATCH` 落点），可选：自动选择 / 0.1倍率节点 / DIRECT |
+| ♻️ 自动选择 | url-test | 全部节点自动测速 |
+| 🐌 0.1倍率节点 | url-test | 只挑名字带 `0.1` 的节点 |
+
+「默认代理」的 `proxies` 同步改为 `[♻️ 自动选择, 🐌 0.1倍率节点, DIRECT]`。
+
+### 删掉的组
+
+| 组 | 原类型 | 删除原因 |
+|---|---|---|
+| 🇺🇸 美国手动 | select | 只为谷歌固定美国出口而存在，独立分组没必要；真要美国 IP，在「默认代理」里手动挑美国节点即可 |
+| 🔍 谷歌 | select | 只是一层转发，直接落「默认代理」 |
+
+### 规则怎么变的
+
+原先指向「🔍 谷歌」的 19 条规则全部删除：
+
+```
+RULE-SET,google_domain / gemini_domain / youtube_domain / google_ip
+DOMAIN-SUFFIX google.com / googleapis.com / gstatic.com / googleusercontent.com
+              googlevideo.com / ggpht.com / gvt1.com / gvt2.com / gvt3.com
+              googleplay.com / withgoogle.com / android.com / photos.*
+```
+
+删除后谷歌相关流量由 `RULE-SET,geolocation-!cn,🚀 默认代理` 和最后的 `MATCH,🚀 默认代理` 兜底，**行为等价**——原来也是走代理，只是多绕一层组。
+
+`rule-providers` 里 `google_domain` / `gemini_domain` / `youtube_domain` / `google_ip` 四个定义**保留但不再被 rules 引用**。内核不会下载没被引用的规则集，不产生额外开销；将来想恢复独立谷歌分组，把规则行加回去即可。
+
+### 注意
+
+- 机场订阅域名（`xn--cp3a08l.com` 等）仍固定走「自动选择」，不受影响。
+- PCDN 拦截规则位置未动，仍排在 `cn_domain` 之前。
+- 原来「美国手动」是给谷歌商店 / Gemini 保美国 IP 的。现在默认代理若自动测速选到日本、香港节点，Gemini、Google Play 可能提示地区不支持——遇到这种情况在面板里把「默认代理」手动切到美国节点就行。
+
+### 校验
+
+`mihomo-merge.yaml`：**3 个策略组 / 28 条规则 / 25 个 rule-provider**。所有规则的目标（`REJECT`、`DIRECT`、`♻️ 自动选择`、`🚀 默认代理`）均可解析，无悬空引用。
