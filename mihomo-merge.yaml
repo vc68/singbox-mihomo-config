@@ -130,19 +130,16 @@ dns:
     - 'stun.l.google.com'
 
 # ---------- 代理组 ----------
-# 2026-12-06 精简：只保留「默认代理 / 自动选择 / 0.1倍率 / 美国手动 / 谷歌」
-# 已删除：漏网之鱼、ChatGPT、Gemini、谷歌相册、日本节点、新加坡节点、全部节点
+# 2026-12-13 精简：只保留「默认代理 / 自动选择 / 0.1倍率」
+# 已删除：漏网之鱼、ChatGPT、Gemini、谷歌相册、日本节点、新加坡节点、全部节点、美国手动、谷歌
+# 现在所有境外流量（含谷歌全家桶）统一走 🚀 默认代理，不再单独分组
 proxy-groups:
   # 默认出口：所有非国内流量走这里（MATCH 的落点，必须有）
-  - {name: 🚀 默认代理, type: select, proxies: [♻️ 自动选择, 🐌 0.1倍率节点, 🇺🇸 美国手动, DIRECT]}
+  - {name: 🚀 默认代理, type: select, proxies: [♻️ 自动选择, 🐌 0.1倍率节点, DIRECT]}
   # 自动选择：全部节点自动测速，挑最快的
   - {name: ♻️ 自动选择, type: url-test, url: http://www.google.com/generate_204, include-all: true, tolerance: 20, interval: 180, filter: "^((?!(直连|DIRECT|剩余流量|距离下次重置剩余|套餐到期)).)*$"}
   # 0.1 倍率节点：自动测速，只挑名字里带 0.1 的
   - {name: 🐌 0.1倍率节点, type: url-test, url: http://www.google.com/generate_204, include-all: true, tolerance: 20, interval: 180, filter: "(?=.*0\\.1)^((?!(剩余流量|距离下次重置剩余|套餐到期)).)*$"}
-  # 美国节点手动选：谷歌全家桶专用（商店 / Gemini / YouTube / 相册 / 搜索）
-  - {name: 🇺🇸 美国手动, type: select, include-all: true, filter: "(🇺🇸|美国|United States)"}
-  # 谷歌专用组：默认指向「美国手动」，需要时也能一键切回默认代理或直连
-  - {name: 🔍 谷歌, type: select, proxies: [🇺🇸 美国手动, 🚀 默认代理, DIRECT]}
 
 # ---------- 分流规则 ----------
 rules:
@@ -174,27 +171,8 @@ rules:
   - RULE-SET,private_ip,DIRECT,no-resolve
   - RULE-SET,private_domain,DIRECT
 
-  # ===== 谷歌全家桶 → 🔍 谷歌（默认走美国手动）=====
-  # 规则集管「全」，显式域名管「稳」（商店下载走的 gvt1/gvt2 不在 geosite:google 里）
-  - RULE-SET,google_domain,🔍 谷歌
-  - RULE-SET,gemini_domain,🔍 谷歌
-  - RULE-SET,youtube_domain,🔍 谷歌
-  - DOMAIN-SUFFIX,google.com,🔍 谷歌
-  - DOMAIN-SUFFIX,googleapis.com,🔍 谷歌
-  - DOMAIN-SUFFIX,gstatic.com,🔍 谷歌
-  - DOMAIN-SUFFIX,googleusercontent.com,🔍 谷歌
-  - DOMAIN-SUFFIX,googlevideo.com,🔍 谷歌
-  - DOMAIN-SUFFIX,ggpht.com,🔍 谷歌
-  - DOMAIN-SUFFIX,gvt1.com,🔍 谷歌
-  - DOMAIN-SUFFIX,gvt2.com,🔍 谷歌
-  - DOMAIN-SUFFIX,gvt3.com,🔍 谷歌
-  - DOMAIN-SUFFIX,googleplay.com,🔍 谷歌
-  - DOMAIN-SUFFIX,withgoogle.com,🔍 谷歌
-  - DOMAIN-SUFFIX,android.com,🔍 谷歌
-  - DOMAIN-SUFFIX,photos.googleapis.com,🔍 谷歌
-  - DOMAIN-SUFFIX,photos.google.com,🔍 谷歌
-  - DOMAIN-SUFFIX,photoslibrary.googleapis.com,🔍 谷歌
-  - RULE-SET,google_ip,🔍 谷歌
+  # ===== 谷歌全家桶：不再单独分组，统一交给下面的 geolocation-!cn / MATCH → 🚀 默认代理 =====
+  # （原 google / gemini / youtube / google_ip 规则已删除）
 
   # ===== 其余境外流量 → 🚀 默认代理 =====
   - DOMAIN-SUFFIX,qichiyu.com,🚀 默认代理
@@ -230,6 +208,8 @@ rule-providers:
   private_domain: { <<: *domain, url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/private.mrs"}
   ai: { <<: *domain, url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/category-ai-!cn.mrs" }
   openai_domain: { <<: *domain, url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/openai.mrs" }
+  # 以下三个 google 相关域名集当前未被 rules 引用（谷歌已并入默认代理），
+  # 内核不会下载未引用的规则集，留着方便以后恢复独立谷歌分组。
   gemini_domain: { <<: *domain, url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/google-gemini.mrs" }
   youtube_domain: { <<: *domain, url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/youtube.mrs"}
   google_domain: { <<: *domain, url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/google.mrs"}
