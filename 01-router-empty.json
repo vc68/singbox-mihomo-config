@@ -169,7 +169,7 @@
       "tag": "自动选择",
       "type": "urltest",
       "outbounds": [],
-      "url": "https://abs.twimg.com/favicon.ico",
+      "url": "https://abs.twimg.com/robots.txt",
       "interval": "3m",
       "tolerance": 50
     },

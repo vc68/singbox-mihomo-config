@@ -547,7 +547,7 @@ DOMAIN-SUFFIX google.com / googleapis.com / gstatic.com / googleusercontent.com
 
 ## 十六、统一测速地址为 Cloudflare 204（2026-12-15 更新）
 
-> ⚠️ 本节结论已被**第十七节**取代：`cp.cloudflare.com` 国内可直连，不满足「国内不可达」，测速地址已改为 `https://abs.twimg.com/favicon.ico`。本节保留作变更记录。
+> ⚠️ 本节结论已被**第十七节**取代：`cp.cloudflare.com` 国内可直连，不满足「国内不可达」，测速地址已改为 `https://abs.twimg.com/robots.txt`。本节保留作变更记录。
 
 ### 背景
 
@@ -594,7 +594,7 @@ DOMAIN-SUFFIX google.com / googleapis.com / gstatic.com / googleusercontent.com
 
 ---
 
-## 十七、测速地址改为 Twitter 静态图标（2026-12-15 更新）
+## 十七、测速地址改为 Twitter robots.txt（被墙、非 Google）（2026-12-15 更新）
 
 ### 为什么又换
 
@@ -604,22 +604,23 @@ DOMAIN-SUFFIX google.com / googleapis.com / gstatic.com / googleusercontent.com
 
 | 文件 | 位置 | 改动 |
 |---|---|---|
-| `01-router-empty.json` | `outbounds[自动选择].url` | `https://cp.cloudflare.com/generate_204` → `https://abs.twimg.com/favicon.ico` |
+| `01-router-empty.json` | `outbounds[自动选择].url` | `https://cp.cloudflare.com/generate_204` → `https://abs.twimg.com/robots.txt` |
 | `02-mobile.json` | 同上 | 同上 |
 | `03-desktop.json` | 同上 | 同上 |
 | `mihomo-merge.yaml` | `♻️ 自动选择`、`🐌 0.1倍率节点` 两个 `url-test` 组的 `url` | 同上 |
 
-### 为什么选 `https://abs.twimg.com/favicon.ico`
+### 为什么选 `https://abs.twimg.com/robots.txt`
 
 - **国内不可达**：实测国内直连超时（`abs.twimg.com` 整域被墙），只有真正出境的节点才能拿到响应，能识别「假可用」；
-- **非 Google**：属于 Twitter/X 的静态资源 CDN，不依赖 Google，也不会像 Google 那样对机房出口 IP 返回 429 / 验证码；
-- **HTTPS + 响应极小**：图标文件仅几 KB，无登录、无反爬、无 body 解析，两个内核都认（sing-box 发 HEAD 不看状态码，mihomo 的 `url-test` 默认 `expected-status: "*"` 任何状态码都算通）；
+- **非 Google**：Twitter/X 的静态资源域，不依赖 Google，也不会像 Google 那样对机房出口 IP 返回 429 / 验证码；
+- **HTTPS + 极小纯文本**：约 60 字节静态文本，无重定向、无登录、无反爬，两个内核都认（sing-box 发 HEAD 不看状态码，mihomo 的 `url-test` 默认 `expected-status: "*"` 任何状态码都算通）；
+- **稳定性**：`abs.twimg.com` 是 Twitter 自 2012 年沿用至今的静态资源 CDN 域（X 时代仍在用），`robots.txt` 是无鉴权静态文件；且因为两个内核都不校验状态码，即使将来该文件返回 404/403 也仍算「到达」，只有域名消失或证书失效才会失效，概率极低；
 - **贴近实际用途**：常用 Twitter / Telegram / 谷歌相册，测通它基本等于「这个节点能到墙外」。
 
-备选（同样被墙、非 Google，可随时替换）：`https://abs.twimg.com/robots.txt`（约 60 字节纯文本，更小）、`https://telegram.org/favicon.ico`、`https://www.instagram.com/favicon.ico`、`https://www.wikipedia.org/favicon.ico`。
+备选（同样被墙、非 Google，可随时替换）：`https://abs.twimg.com/favicon.ico`（同域图标，几 KB）、`https://telegram.org/favicon.ico`、`https://www.instagram.com/favicon.ico`、`https://www.wikipedia.org/favicon.ico`。
 
 ### 校验
 
-- 三份模板 JSON 解析通过，`outbounds[自动选择].url` 均为 `https://abs.twimg.com/favicon.ico`；
+- 三份模板 JSON 解析通过，`outbounds[自动选择].url` 均为 `https://abs.twimg.com/robots.txt`；
 - `mihomo-merge.yaml` 中两个 `url-test` 组均为新地址，无 `cp.cloudflare.com` / `google.com/generate_204` 残留；
 - `singbox-template.js` 未引用测速地址，无需改动。
