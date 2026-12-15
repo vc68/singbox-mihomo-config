@@ -392,6 +392,8 @@ GLOBAL    selector → 默认代理 / 自动选择 / 手动选择 / 直连
 
 ## 十三、拦截 PCDN + 更换测速地址（2026-12-05 更新）
 
+> ⚠️ 本节里测速地址的选型结论已被**第十六节**取代：2026-12-15 起所有测速地址统一为 `https://cp.cloudflare.com/generate_204`。本节关于 `http://www.google.com/generate_204` 的说明保留作历史记录。
+
 ### 实测：B站视频确实走 PCDN
 
 在 mihomo 内核（Nikki）上采样 36 秒，按连接实际下载字节统计：
@@ -540,3 +542,50 @@ DOMAIN-SUFFIX google.com / googleapis.com / gstatic.com / googleusercontent.com
 ### 校验
 
 `mihomo-merge.yaml`：**3 个策略组 / 28 条规则 / 25 个 rule-provider**。所有规则的目标（`REJECT`、`DIRECT`、`♻️ 自动选择`、`🚀 默认代理`）均可解析，无悬空引用。
+
+---
+
+## 十六、统一测速地址为 Cloudflare 204（2026-12-15 更新）
+
+### 背景
+
+手动测速时发现「第一次测出来偏低、再点一次就变高甚至超时」，排查后确认主因不是测速地址，而是：204 单次采样无平均、批量测速并发挤占机场入口、被选中的节点在承载流量、后台定时测速撞车、机场侧限流。但测速地址本身也有两个问题，顺手一并解决：
+
+- mihomo 之前用的是明文 `http://www.google.com/generate_204`：少算一次 TLS 握手导致数字虚低，且明文 80 端口容易被出口/机场劫持、插页返回 200，要么测出假低延迟要么直接判失败；
+- sing-box 用 `https://www.gstatic.com/generate_204`、mihomo 用 `http://www.google.com/generate_204`，两边口径不一致，同一个节点在两个客户端上的数字不可比；
+- 两边都指向 Google：出口到 Google 路由差或被 Google 风控（429 / 验证码）的节点会被误判成「不可用」，但它刷网页可能正常。
+
+### 改动清单
+
+| 文件 | 位置 | 改动 |
+|---|---|---|
+| `01-router-empty.json` | `outbounds[自动选择].url` | `https://www.gstatic.com/generate_204` → `https://cp.cloudflare.com/generate_204` |
+| `02-mobile.json` | `outbounds[自动选择].url` | 同上 |
+| `03-desktop.json` | `outbounds[自动选择].url` | 同上 |
+| `mihomo-merge.yaml` | `♻️ 自动选择`、`🐌 0.1倍率节点` 两个 `url-test` 组的 `url` | `http://www.google.com/generate_204` → `https://cp.cloudflare.com/generate_204` |
+
+### 为什么选 `https://cp.cloudflare.com/generate_204`
+
+- **HTTPS**：计入 TLS 握手，数字更接近真实打开网页的首字节耗时，也不怕明文 80 被劫持插页；
+- **中立**：Cloudflare anycast，出口到 Cloudflare 通常比到 Google 稳，被 Google 风控的出口 IP 不受影响，减少「节点其实能用却被判超时」的误杀；
+- **204 无 body**：开销最小，且是 Cloudflare 官方 captive portal 检测端点，长期稳定；
+- **两边统一**：sing-box 与 mihomo 用同一条地址，延迟数字可以直接对比。
+
+### 取舍（与第十三节结论的冲突）
+
+第十三节要求测速地址「国内不可达」，以防节点挂了 / 出口落到 DIRECT 时仍返回 204 被误判成「可用」。`cp.cloudflare.com` 在国内可以直连，**这条防「假可用」的性质就没有了**。这是本次为了 HTTPS + 中立 + 统一口径主动做的取舍：
+
+- 对「节点能不能用」的判断，改由延迟数字本身是否异常偏低（个位数 ms 基本就是走了直连）来辅助识别；
+- 如果以后更看重防「假可用」，把上面 5 处统一换回 `https://www.gstatic.com/generate_204`（HTTPS 且国内不可达）即可，其余不用动。
+
+### 使用建议（配合本次改动）
+
+- 204 只测延迟、不测带宽，且单次采样抖动大：测速时别开下载/视频，别连点「全部测速」，隔十几秒点一次单节点、取两三次的中位数看；
+- 204 超时先当成「这次没测成」，换个时间再确认，别急着判节点死刑；
+- `mihomo-merge.yaml` 里 `♻️ 自动选择` 和 `🐌 0.1倍率节点` 都是 `url-test`、`interval: 180`，等于每 3 分钟把全量节点测两遍，会与手动测速撞车；后续可考虑把其中一个改为 `select` 或加 `lazy: true`、拉长 `interval`（本次未改，保持最小改动）。
+
+### 校验
+
+- 三份模板 JSON 解析通过，`outbounds[自动选择].url` 均为 `https://cp.cloudflare.com/generate_204`；
+- `mihomo-merge.yaml` 中已无 `google.com/generate_204` 残留，两个 `url-test` 组均为新地址；
+- `singbox-template.js` 未引用测速地址，无需改动。
