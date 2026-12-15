@@ -547,6 +547,8 @@ DOMAIN-SUFFIX google.com / googleapis.com / gstatic.com / googleusercontent.com
 
 ## 十六、统一测速地址为 Cloudflare 204（2026-12-15 更新）
 
+> ⚠️ 本节结论已被**第十七节**取代：`cp.cloudflare.com` 国内可直连，不满足「国内不可达」，测速地址已改为 `https://abs.twimg.com/favicon.ico`。本节保留作变更记录。
+
 ### 背景
 
 手动测速时发现「第一次测出来偏低、再点一次就变高甚至超时」，排查后确认主因不是测速地址，而是：204 单次采样无平均、批量测速并发挤占机场入口、被选中的节点在承载流量、后台定时测速撞车、机场侧限流。但测速地址本身也有两个问题，顺手一并解决：
@@ -588,4 +590,36 @@ DOMAIN-SUFFIX google.com / googleapis.com / gstatic.com / googleusercontent.com
 
 - 三份模板 JSON 解析通过，`outbounds[自动选择].url` 均为 `https://cp.cloudflare.com/generate_204`；
 - `mihomo-merge.yaml` 中已无 `google.com/generate_204` 残留，两个 `url-test` 组均为新地址；
+- `singbox-template.js` 未引用测速地址，无需改动。
+
+---
+
+## 十七、测速地址改为 Twitter 静态图标（2026-12-15 更新）
+
+### 为什么又换
+
+第十六节把测速地址统一到了 `https://cp.cloudflare.com/generate_204`，但 `cp.cloudflare.com` **在国内可以直连**，不满足第十三节「测速地址必须国内不可达」的要求：节点挂了或出口落到 DIRECT 时它照样返回 204，会被误判成「可用」。实际使用中需要的是「只有真能出境的节点才通过」，且不用 Google 的地址。
+
+### 改动清单
+
+| 文件 | 位置 | 改动 |
+|---|---|---|
+| `01-router-empty.json` | `outbounds[自动选择].url` | `https://cp.cloudflare.com/generate_204` → `https://abs.twimg.com/favicon.ico` |
+| `02-mobile.json` | 同上 | 同上 |
+| `03-desktop.json` | 同上 | 同上 |
+| `mihomo-merge.yaml` | `♻️ 自动选择`、`🐌 0.1倍率节点` 两个 `url-test` 组的 `url` | 同上 |
+
+### 为什么选 `https://abs.twimg.com/favicon.ico`
+
+- **国内不可达**：实测国内直连超时（`abs.twimg.com` 整域被墙），只有真正出境的节点才能拿到响应，能识别「假可用」；
+- **非 Google**：属于 Twitter/X 的静态资源 CDN，不依赖 Google，也不会像 Google 那样对机房出口 IP 返回 429 / 验证码；
+- **HTTPS + 响应极小**：图标文件仅几 KB，无登录、无反爬、无 body 解析，两个内核都认（sing-box 发 HEAD 不看状态码，mihomo 的 `url-test` 默认 `expected-status: "*"` 任何状态码都算通）；
+- **贴近实际用途**：常用 Twitter / Telegram / 谷歌相册，测通它基本等于「这个节点能到墙外」。
+
+备选（同样被墙、非 Google，可随时替换）：`https://abs.twimg.com/robots.txt`（约 60 字节纯文本，更小）、`https://telegram.org/favicon.ico`、`https://www.instagram.com/favicon.ico`、`https://www.wikipedia.org/favicon.ico`。
+
+### 校验
+
+- 三份模板 JSON 解析通过，`outbounds[自动选择].url` 均为 `https://abs.twimg.com/favicon.ico`；
+- `mihomo-merge.yaml` 中两个 `url-test` 组均为新地址，无 `cp.cloudflare.com` / `google.com/generate_204` 残留；
 - `singbox-template.js` 未引用测速地址，无需改动。
