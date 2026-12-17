@@ -117,6 +117,9 @@ dns:
     "+.codebuddy.cn":
       - https://doh.pub/dns-query
       - https://dns.alidns.com/dns-query
+    "+.tgalileo.com":
+      - https://doh.pub/dns-query
+      - https://dns.alidns.com/dns-query
     # GitHub 走代理，用境外 DNS 才能拿到正确 IP
     "+.github.com":
       - https://1.1.1.1/dns-query
@@ -148,7 +151,7 @@ dns:
 # 现在所有境外流量（含谷歌全家桶）统一走 🚀 默认代理，不再单独分组
 proxy-groups:
   # 默认出口：所有非国内流量走这里（MATCH 的落点，必须有）
-  - {name: 🚀 默认代理, type: select, proxies: [♻️ 自动选择, 🖐 手动选择, 🐌 0.1倍率节点, DIRECT]}
+  - {name: 🚀 默认代理, type: select, proxies: [♻️ 自动选择, 🖐 手动选择, 🐌 0.1倍率节点]}
   # 自动选择：全部节点自动测速，挑最快的
   - {name: ♻️ 自动选择, type: url-test, url: https://abs.twimg.com/robots.txt, include-all: true, tolerance: 20, interval: 180, filter: "^((?!(直连|DIRECT|剩余流量|距离下次重置剩余|套餐到期|流量已用完)).)*$"}
   # 手动选择：全部节点自己点，不测速（机场的流量提示伪节点已用 filter 排除）
@@ -189,6 +192,7 @@ rules:
   - DOMAIN-SUFFIX,workbuddy.cn,DIRECT
   - DOMAIN-SUFFIX,codebuddy.ai,DIRECT
   - DOMAIN-SUFFIX,codebuddy.cn,DIRECT
+  - DOMAIN-SUFFIX,tgalileo.com,DIRECT
 
   - RULE-SET,private_ip,DIRECT,no-resolve
   - RULE-SET,private_domain,DIRECT

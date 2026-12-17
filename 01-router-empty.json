@@ -32,7 +32,8 @@
           "workbuddy.ai",
           "workbuddy.cn",
           "codebuddy.ai",
-          "codebuddy.cn"
+          "codebuddy.cn",
+          "tgalileo.com"
         ],
         "action": "route",
         "server": "dns-cn"
@@ -171,8 +172,7 @@
       "type": "selector",
       "outbounds": [
         "自动选择",
-        "手动选择",
-        "直连"
+        "手动选择"
       ]
     },
     {
@@ -194,8 +194,7 @@
       "outbounds": [
         "默认代理",
         "自动选择",
-        "手动选择",
-        "直连"
+        "手动选择"
       ]
     },
     {
@@ -275,7 +274,8 @@
           "workbuddy.ai",
           "workbuddy.cn",
           "codebuddy.ai",
-          "codebuddy.cn"
+          "codebuddy.cn",
+          "tgalileo.com"
         ],
         "action": "route",
         "outbound": "直连"

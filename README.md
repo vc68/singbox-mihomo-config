@@ -117,14 +117,16 @@ https://gh-proxy.com/https://raw.githubusercontent.com/vc68/singbox-mihomo-confi
 三份模板都是「空壳」，策略组里没有节点，节点由注入脚本填。
 
 ```
-默认代理    selector → 自动选择 / 手动选择 / 直连
+默认代理    selector → 自动选择 / 手动选择
 自动选择    urltest  全部节点（自动测速）
 手动选择    selector 全部节点（自己点）
-GLOBAL      selector → 默认代理 / 自动选择 / 手动选择 / 直连
+GLOBAL      selector → 默认代理 / 自动选择 / 手动选择
 直连        direct
 ```
 
-> 2026-12-05 起精简：删掉 `漏网之鱼`、`新加坡自动`、`日本自动`、`美国自动`、`谷歌相册`、`ChatGPT`、`Gemini`，面板上只剩「默认代理」一个可选入口，进去再挑「自动选择 / 手动选择 / 直连」。详见第十二节。
+> 2026-12-05 起精简：删掉 `漏网之鱼`、`新加坡自动`、`日本自动`、`美国自动`、`谷歌相册`、`ChatGPT`、`Gemini`，面板上只剩「默认代理」一个可选入口，进去再挑「自动选择 / 手动选择」。详见第十二节。
+>
+> 2026-12-17 起：`默认代理` / `GLOBAL` 组里移除 `直连` 选项，`直连` outbound 保留（规则仍引用），面板「Direct / 直连」模式不受影响。详见第十九节。
 
 ---
 
@@ -645,20 +647,21 @@ ERROR connection: open connection to 43.169.32.91:443 using outbound/vless[赔�
 |---|---|---|
 | 三份 sing-box 模板 | `dns.rules`，`query_type` 拒绝规则之后、机场域名规则之前 | 新增：WorkBuddy 域名 → `dns-cn` |
 | 三份 sing-box 模板 | `route.rules`，机场域名规则之后、`ip_is_private` 之前 | 新增：WorkBuddy 域名 → `直连` |
-| `mihomo-merge.yaml` | `rules`，机场订阅域名规则之后 | 新增 4 条 `DOMAIN-SUFFIX,...,DIRECT` |
-| `mihomo-merge.yaml` | `dns.nameserver-policy` | 新增 4 个域名的国内 DoH 解析策略 |
+| `mihomo-merge.yaml` | `rules`，机场订阅域名规则之后 | 新增 5 条 `DOMAIN-SUFFIX,...,DIRECT` |
+| `mihomo-merge.yaml` | `dns.nameserver-policy` | 新增 5 个域名的国内 DoH 解析策略 |
 
 新增域名（三份模板 + mihomo 一致）：
 
 ```
-workbuddy.ai  workbuddy.cn  codebuddy.ai  codebuddy.cn
+workbuddy.ai  workbuddy.cn  codebuddy.ai  codebuddy.cn  tgalileo.com
 ```
 
-### 为什么是这四个域名
+### 为什么是这几个域名
 
 - `workbuddy.ai`：WorkBuddy 主 API / 登录 / 配置拉取（客户端日志里 `www.workbuddy.ai` 请求 1200+ 次），`domain_suffix` 一并覆盖 `www`、`static`、`staging` 等子域；
 - `workbuddy.cn`：官网与静态资源（`www.workbuddy.cn`、`static.workbuddy.cn`）；
-- `codebuddy.ai` / `codebuddy.cn`：客户端更新与开放平台 CDN（`download.codebuddy.ai` 93 次、`openplatform-cdn.codebuddy.cn`），WorkBuddy 与 CodeBuddy 同源，一并直连。
+- `codebuddy.ai` / `codebuddy.cn`：客户端更新与开放平台 CDN（`download.codebuddy.ai` 93 次、`openplatform-cdn.codebuddy.cn`），WorkBuddy 与 CodeBuddy 同源，一并直连；
+- `tgalileo.com`：WorkBuddy 客户端埋点 / 遥测（`sg.tgalileo.com` → `43.156.86.196`、`tgalileo.com` → `43.129.115.113`，腾讯 Galileo 统计 SDK）。这两个 IP 原先也走日本节点并持续报 503，补上后 WorkBuddy 相关连接不再走代理。
 
 ### 为什么 DNS 也要改
 
@@ -673,11 +676,39 @@ workbuddy.ai  workbuddy.cn  codebuddy.ai  codebuddy.cn
 ### 影响面与回滚
 
 - 只新增规则，没有修改或删除任何原有规则；
-- 仅影响这四个域名的 DNS 与路由，其它域名分流不变；
-- 回滚：删掉三份模板里新增的 DNS 规则、路由规则，以及 mihomo 里对应 4 条 `DOMAIN-SUFFIX` 和 `nameserver-policy` 即可。
+- 仅影响这几个域名的 DNS 与路由，其它域名分流不变；
+- 回滚：删掉三份模板里新增的 DNS 规则、路由规则，以及 mihomo 里对应 5 条 `DOMAIN-SUFFIX` 和 `nameserver-policy` 即可。
 
 ### 校验
 
 - 三份模板 JSON 解析通过，`dns.rules` / `route.rules` 各含 1 条 WorkBuddy 规则；
-- `mihomo-merge.yaml` 新增 4 条 `DIRECT` 规则和 4 条国内 DoH 策略，缩进与相邻条目一致；
+- `mihomo-merge.yaml` 新增 5 条 `DIRECT` 规则和 5 条国内 DoH 策略，缩进与相邻条目一致；
 - `singbox-template.js` 不改动（注入脚本不碰 `dns` / `route`）。
+
+---
+
+## 十九、策略组移除「直连」选项（2026-12-17 更新）
+
+### 改动清单
+
+| 文件 | 位置 | 改动 |
+|---|---|---|
+| 三份 sing-box 模板 | `outbounds[默认代理].outbounds` | 删除 `"直连"`，只剩 `自动选择 / 手动选择` |
+| 三份 sing-box 模板 | `outbounds[GLOBAL].outbounds` | 删除 `"直连"`，只剩 `默认代理 / 自动选择 / 手动选择` |
+| `mihomo-merge.yaml` | `proxy-groups[🚀 默认代理].proxies` | 删除 `DIRECT` |
+
+### 不影响面板里的「直连」模式
+
+`直连` **outbound 本身保留**（没有删），所以：
+
+- **面板切「Direct / 直连」模式不受影响**：走的是路由规则 `clash_mode: Direct → outbound: 直连`，DNS 侧是 `clash_mode: Direct → dns-cn`，都不依赖策略组里的选项；
+- 所有分流规则里指向 `直连` 的目标（`ip_is_private`、`geosite-private`、`geosite-cn`、`geoip-cn`、WorkBuddy 域名等）照常工作；
+- `默认代理` / `GLOBAL` 组仍然非空（`singbox-template.js` 注入后 `自动选择`、`手动选择` 都有节点），不会触发 `missing tags`；
+- mihomo 的 `DIRECT` 是内置代理，规则里的 `DIRECT` 目标与全局 `direct` 模式同样不受影响。
+
+**唯一变化**：在面板的下拉列表里不能再把 `默认代理` / `GLOBAL` 手动指到 `直连` 这一项；需要全直连时用面板顶部的「Direct / 直连」模式即可。
+
+### 校验
+
+- 三份模板 JSON 解析通过，`默认代理` 组为 `["自动选择","手动选择"]`，`GLOBAL` 组为 `["默认代理","自动选择","手动选择"]`，`直连` outbound 仍存在且 `clash_mode: Direct` 规则仍指向它；
+- `mihomo-merge.yaml` 中 `🚀 默认代理` 组为 `[♻️ 自动选择, 🖐 手动选择, 🐌 0.1倍率节点]`，规则里的 `DIRECT` 目标保持不变。
