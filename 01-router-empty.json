@@ -29,6 +29,16 @@
       },
       {
         "domain_suffix": [
+          "workbuddy.ai",
+          "workbuddy.cn",
+          "codebuddy.ai",
+          "codebuddy.cn"
+        ],
+        "action": "route",
+        "server": "dns-cn"
+      },
+      {
+        "domain_suffix": [
           "liangxin.xyz",
           "pqjc.site",
           "xn--cp3a08l.com"
@@ -259,6 +269,16 @@
         ],
         "action": "route",
         "outbound": "自动选择"
+      },
+      {
+        "domain_suffix": [
+          "workbuddy.ai",
+          "workbuddy.cn",
+          "codebuddy.ai",
+          "codebuddy.cn"
+        ],
+        "action": "route",
+        "outbound": "直连"
       },
       {
         "ip_is_private": true,

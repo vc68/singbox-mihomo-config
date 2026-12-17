@@ -624,3 +624,60 @@ DOMAIN-SUFFIX google.com / googleapis.com / gstatic.com / googleusercontent.com
 - 三份模板 JSON 解析通过，`outbounds[自动选择].url` 均为 `https://abs.twimg.com/robots.txt`；
 - `mihomo-merge.yaml` 中两个 `url-test` 组均为新地址，无 `cp.cloudflare.com` / `google.com/generate_204` 残留；
 - `singbox-template.js` 未引用测速地址，无需改动。
+
+---
+
+## 十八、WorkBuddy 全部直连（2026-12-17 更新）
+
+### 背景
+
+软路由 sing-box 日志（`/tmp/log/momo/core.log`）持续报错：
+
+```
+ERROR connection: open connection to 43.169.32.91:443 using outbound/vless[赔钱🇯🇵 日本东京05-0.1倍 | 电信联通推荐]: unexpected HTTP response status: 503
+```
+
+来源是 Windows PC（192.168.2.115）上的 WorkBuddy 客户端：`www.workbuddy.ai` 解析到 `43.169.32.91`，该域不在 `geosite-cn` / `geoip-cn` 里，被 `geosite-geolocation-!cn → 默认代理` 送进日本节点，节点返回 503，导致 WorkBuddy 登录、配置拉取、对话全部变慢甚至失败（客户端日志大量 `rpc slow`，网络诊断 `packet-loss-detected 16%`）。
+
+### 改动清单
+
+| 文件 | 位置 | 改动 |
+|---|---|---|
+| 三份 sing-box 模板 | `dns.rules`，`query_type` 拒绝规则之后、机场域名规则之前 | 新增：WorkBuddy 域名 → `dns-cn` |
+| 三份 sing-box 模板 | `route.rules`，机场域名规则之后、`ip_is_private` 之前 | 新增：WorkBuddy 域名 → `直连` |
+| `mihomo-merge.yaml` | `rules`，机场订阅域名规则之后 | 新增 4 条 `DOMAIN-SUFFIX,...,DIRECT` |
+| `mihomo-merge.yaml` | `dns.nameserver-policy` | 新增 4 个域名的国内 DoH 解析策略 |
+
+新增域名（三份模板 + mihomo 一致）：
+
+```
+workbuddy.ai  workbuddy.cn  codebuddy.ai  codebuddy.cn
+```
+
+### 为什么是这四个域名
+
+- `workbuddy.ai`：WorkBuddy 主 API / 登录 / 配置拉取（客户端日志里 `www.workbuddy.ai` 请求 1200+ 次），`domain_suffix` 一并覆盖 `www`、`static`、`staging` 等子域；
+- `workbuddy.cn`：官网与静态资源（`www.workbuddy.cn`、`static.workbuddy.cn`）；
+- `codebuddy.ai` / `codebuddy.cn`：客户端更新与开放平台 CDN（`download.codebuddy.ai` 93 次、`openplatform-cdn.codebuddy.cn`），WorkBuddy 与 CodeBuddy 同源，一并直连。
+
+### 为什么 DNS 也要改
+
+只改路由不改 DNS 不够：`workbuddy.ai` 不在 `geosite-cn`，DNS 会走 `evaluate → dns-remote`（`detour` 是「默认代理」，经代理问 1.1.1.1），既慢又可能拿到海外调度 IP。把 DNS 也指到 `dns-cn` 后，解析走国内 DoH（223.5.5.5 直连），拿到国内可达的真实 IP（实测 `43.169.32.91`，TCP 12ms）。
+
+### 规则顺序（关键）
+
+1. 路由规则必须排在 `geosite-geolocation-!cn → 默认代理` **之前**，否则会被先命中走代理；
+2. 必须排在 `sniff` 之后（`sniff` 本来就在最前面），TUN 是三层入站，靠 sniff 识别 TLS SNI / HTTP Host 才能匹配到域名；
+3. 放在 `ip_is_private` 之前只是就近归类，不影响语义。
+
+### 影响面与回滚
+
+- 只新增规则，没有修改或删除任何原有规则；
+- 仅影响这四个域名的 DNS 与路由，其它域名分流不变；
+- 回滚：删掉三份模板里新增的 DNS 规则、路由规则，以及 mihomo 里对应 4 条 `DOMAIN-SUFFIX` 和 `nameserver-policy` 即可。
+
+### 校验
+
+- 三份模板 JSON 解析通过，`dns.rules` / `route.rules` 各含 1 条 WorkBuddy 规则；
+- `mihomo-merge.yaml` 新增 4 条 `DIRECT` 规则和 4 条国内 DoH 策略，缩进与相邻条目一致；
+- `singbox-template.js` 不改动（注入脚本不碰 `dns` / `route`）。

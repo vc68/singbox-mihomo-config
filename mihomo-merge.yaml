@@ -104,6 +104,19 @@ dns:
     "+.赔钱.com":
       - https://doh.pub/dns-query
       - https://dns.alidns.com/dns-query
+    # WorkBuddy 全部直连（2026-12-17）：用国内 DoH 解析，避免拿到被代理污染的 IP
+    "+.workbuddy.ai":
+      - https://doh.pub/dns-query
+      - https://dns.alidns.com/dns-query
+    "+.workbuddy.cn":
+      - https://doh.pub/dns-query
+      - https://dns.alidns.com/dns-query
+    "+.codebuddy.ai":
+      - https://doh.pub/dns-query
+      - https://dns.alidns.com/dns-query
+    "+.codebuddy.cn":
+      - https://doh.pub/dns-query
+      - https://dns.alidns.com/dns-query
     # GitHub 走代理，用境外 DNS 才能拿到正确 IP
     "+.github.com":
       - https://1.1.1.1/dns-query
@@ -169,6 +182,13 @@ rules:
   - DOMAIN-SUFFIX,赔钱.com,♻️ 自动选择
   - DOMAIN-SUFFIX,pqjc.site,♻️ 自动选择
   - DOMAIN-SUFFIX,liangxin.xyz,♻️ 自动选择
+
+  # ===== WorkBuddy 全部直连（2026-12-17）=====
+  # WorkBuddy 客户端（API / 更新 / 静态资源 CDN）全部直连，不经代理
+  - DOMAIN-SUFFIX,workbuddy.ai,DIRECT
+  - DOMAIN-SUFFIX,workbuddy.cn,DIRECT
+  - DOMAIN-SUFFIX,codebuddy.ai,DIRECT
+  - DOMAIN-SUFFIX,codebuddy.cn,DIRECT
 
   - RULE-SET,private_ip,DIRECT,no-resolve
   - RULE-SET,private_domain,DIRECT
