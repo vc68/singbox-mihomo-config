@@ -29,6 +29,18 @@
       },
       {
         "domain_suffix": [
+          "lan",
+          "local",
+          "localdomain",
+          "home.arpa",
+          "internal",
+          "localhost"
+        ],
+        "action": "predefined",
+        "rcode": "NXDOMAIN"
+      },
+      {
+        "domain_suffix": [
           "workbuddy.ai",
           "workbuddy.cn",
           "codebuddy.ai",
@@ -101,7 +113,7 @@
         "clash_mode": "Global",
         "action": "route",
         "server": "dns-remote",
-        "timeout": "2s"
+        "timeout": "3s"
       },
       {
         "rule_set": [
@@ -115,14 +127,14 @@
       {
         "action": "evaluate",
         "server": "dns-remote",
-        "timeout": "2s"
+        "timeout": "3s"
       },
       {
         "match_response": true,
         "rule_set": "geoip-cn",
         "action": "route",
         "server": "dns-cn",
-        "rewrite_ttl": 1
+        "rewrite_ttl": 60
       }
     ],
     "final": "dns-remote",
@@ -132,14 +144,15 @@
       "enabled": true
     },
     "reverse_mapping": true,
-    "timeout": "2s"
+    "timeout": "3s"
   },
   "inbounds": [
     {
       "tag": "tun-in",
       "type": "tun",
       "address": [
-        "172.19.0.1/30"
+        "172.19.0.1/30",
+        "fdfe:dcba:9876::1/126"
       ],
       "auto_route": true,
       "strict_route": true,
@@ -174,7 +187,7 @@
       "type": "urltest",
       "outbounds": [],
       "url": "https://abs.twimg.com/robots.txt",
-      "interval": "3m",
+      "interval": "10m",
       "tolerance": 50
     },
     {
@@ -232,7 +245,7 @@
           "stun",
           "dns"
         ],
-        "timeout": "100ms"
+        "timeout": "300ms"
       },
       {
         "protocol": "dns",
@@ -275,6 +288,15 @@
         "outbound": "直连"
       },
       {
+        "domain_suffix": [
+          "connectivitycheck.gstatic.com",
+          "connectivitycheck.android.com",
+          "clients3.google.com"
+        ],
+        "action": "route",
+        "outbound": "直连"
+      },
+      {
         "ip_is_private": true,
         "action": "route",
         "outbound": "直连"
@@ -307,15 +329,6 @@
         "network": "icmp",
         "action": "route",
         "outbound": "直连"
-      },
-      {
-        "domain_suffix": [
-          "photos.googleapis.com",
-          "photos.google.com",
-          "photoslibrary.googleapis.com"
-        ],
-        "action": "route",
-        "outbound": "默认代理"
       },
       {
         "domain_suffix": [

@@ -28,6 +28,8 @@ https://raw.githubusercontent.com/vc68/singbox-mihomo-config/main/01-router-empt
 
 用于手机，API 只监听 `127.0.0.1:9090`，不带面板（app 自带 UI）。
 
+> 2026-12-20 起手机模板做了移动端专项优化，配套注入脚本改用 `singbox-mobile.js`，详见第二十节。
+
 ```
 https://gh-proxy.com/https://raw.githubusercontent.com/vc68/singbox-mihomo-config/main/02-mobile.json
 ```
@@ -60,11 +62,28 @@ https://raw.githubusercontent.com/vc68/singbox-mihomo-config/main/03-desktop.jso
 
 把机场节点填进模板的空策略组。**不修改** `clash_api` / `dns` / `route` / `inbounds`，这些全部由模板 JSON 决定。
 
+仓库有两份注入脚本，按端选择：
+
+| 脚本 | 适用 | 说明 |
+|---|---|---|
+| `singbox-mobile.js` | **手机**（配合 `02-mobile.json`） | 2026-12-20 新增，修掉 endpoints 混入 outbounds、重名 tag、伪节点误杀 3 个问题，详见第二十节 |
+| `singbox-template.js` | 软路由 / 桌面（配合 `01` / `03` 模板） | 原版，未改动 |
+
+手机（`singbox-mobile.js`）：
+
+```
+https://gh-proxy.com/https://raw.githubusercontent.com/vc68/singbox-mihomo-config/main/singbox-mobile.js
+```
+
+```
+https://raw.githubusercontent.com/vc68/singbox-mihomo-config/main/singbox-mobile.js
+```
+
+软路由 / 桌面（`singbox-template.js`）：
+
 ```
 https://gh-proxy.com/https://raw.githubusercontent.com/vc68/singbox-mihomo-config/main/singbox-template.js
 ```
-
-不带加速的原始地址：
 
 ```
 https://raw.githubusercontent.com/vc68/singbox-mihomo-config/main/singbox-template.js
@@ -102,10 +121,16 @@ https://raw.githubusercontent.com/vc68/singbox-mihomo-config/main/mihomo-merge.y
 
 ### 步骤 2：处理步骤用「链接」模式
 
-在组合的「处理步骤」里，第一个步骤选 **链接（link）** 模式，填注入脚本的链接：
+在组合的「处理步骤」里，第一个步骤选 **链接（link）** 模式，填对应端注入脚本的链接：
+
+| 组合名 | 注入脚本 |
+|---|---|
+| `momo singbox` | `singbox-template.js` |
+| `singbox iphone` | `singbox-mobile.js`（2026-12-20 起） |
+| `singbox Windows` | `singbox-template.js` |
 
 ```
-https://gh-proxy.com/https://raw.githubusercontent.com/vc68/singbox-mihomo-config/main/singbox-template.js
+https://gh-proxy.com/https://raw.githubusercontent.com/vc68/singbox-mihomo-config/main/singbox-mobile.js
 ```
 
 脚本会自动读取步骤 1 里那个模板，把节点填进去。
@@ -150,9 +175,10 @@ GLOBAL      selector → 默认代理 / 自动选择 / 手动选择
 | 文件 | 说明 |
 |---|---|
 | `01-router-empty.json` | 软路由模板 |
-| `02-mobile.json` | 手机模板 |
+| `02-mobile.json` | 手机模板（2026-12-20 起移动端专项优化，配 `singbox-mobile.js`） |
 | `03-desktop.json` | 桌面模板 |
-| `singbox-template.js` | 节点注入脚本 |
+| `singbox-mobile.js` | 手机端节点注入脚本（配合 `02-mobile.json`） |
+| `singbox-template.js` | 节点注入脚本（软路由 / 桌面） |
 | `mihomo-merge.yaml` | mihomo 合并模板 |
 | `README.md` | 本文件 |
 
@@ -179,6 +205,8 @@ GLOBAL      selector → 默认代理 / 自动选择 / 手动选择
 需要恢复 IPv6 时反向改回即可：`dns.strategy` 改 `prefer_ipv4`，并把 `fdfe:dcba:9876::1/126` 加回 tun 的 `address`。
 
 改动已用 `sing-box check`（v1.14.3）校验通过。
+
+> **2026-12-20 更新**：仅手机模板 `02-mobile.json` 的 TUN 加回了 IPv6 地址 `fdfe:dcba:9876::1/126`（防止手机网络下 IPv6 流量绕过 VPN），`dns.strategy` / `domain_resolver` 仍是 `ipv4_only`，不会重现本节说的 AAAA 问题。软路由 / 桌面模板保持本节状态不变。详见第二十节。
 
 ---
 
@@ -712,3 +740,80 @@ workbuddy.ai  workbuddy.cn  codebuddy.ai  codebuddy.cn  tgalileo.com
 
 - 三份模板 JSON 解析通过，`默认代理` 组为 `["自动选择","手动选择"]`，`GLOBAL` 组为 `["默认代理","自动选择","手动选择"]`，`直连` outbound 仍存在且 `clash_mode: Direct` 规则仍指向它；
 - `mihomo-merge.yaml` 中 `🚀 默认代理` 组为 `[♻️ 自动选择, 🖐 手动选择, 🐌 0.1倍率节点]`，规则里的 `DIRECT` 目标保持不变。
+
+---
+
+## 二十、手机端专项优化（2026-12-20 更新）
+
+### 背景
+
+用 `sing-box check`（v1.14.10）对 `02-mobile.json` 和注入脚本做了一轮体检，并用 Node 模拟 SubStore 环境跑了脚本。配置主体（DNS 防污染、分流顺序、PCDN 拦截）没问题，发现两类问题：
+
+1. **注入脚本的 Bug**（`singbox-template.js` 在手机上会踩）：
+   - 机场返回的 `endpoints`（如 WireGuard）被合并进 `config.outbounds`，内核直接报 `outbounds[N].address: json: unknown field "address"` 起不来；
+   - 机场有重名节点时不报错、直接生成重复 tag，内核报 `duplicate outbound/endpoint tag` 起不来；
+   - 伪节点过滤正则里有 `直连` / `免费` / `GB`，会把「香港直连 03」这类正经节点误杀。
+2. **移动端参数不合适**：DNS 超时 2s 偏紧、`rewrite_ttl: 1` 每秒重查、`sniff.timeout` 100ms 偏短、urltest 3 分钟测全部节点费电；TUN 只有 IPv4 地址，有 IPv6 的网络下 IPv6 流量会绕过 VPN。
+
+软路由 / 桌面模板和 `singbox-template.js` **一律不动**，只给手机做一份独立方案。
+
+### 改动清单
+
+| 文件 | 位置 | 改动 |
+|---|---|---|
+| `singbox-mobile.js` | 新增 | 手机端注入脚本，修掉上面 3 个 Bug |
+| `02-mobile.json` | `inbounds[tun].address` | 加回 `fdfe:dcba:9876::1/126`（仅手机） |
+| `02-mobile.json` | `dns.rules`，`query_type` 拒绝之后 | 新增：`lan / local / localdomain / home.arpa / internal / localhost` → `predefined` NXDOMAIN |
+| `02-mobile.json` | `dns.timeout`、Global 规则、`evaluate` 规则 | `2s` → `3s` |
+| `02-mobile.json` | `dns.rules` 最后一条 `match_response` | `rewrite_ttl` `1` → `60` |
+| `02-mobile.json` | `route.rules` 的 `sniff` 规则 | `timeout` `100ms` → `300ms` |
+| `02-mobile.json` | `outbounds[自动选择]` | `interval` `3m` → `10m` |
+| `02-mobile.json` | `route.rules`，WorkBuddy 直连之后 | 新增：`connectivitycheck.gstatic.com` / `connectivitycheck.android.com` / `clients3.google.com` → `直连` |
+| `02-mobile.json` | `route.rules` | 删除冗余的 `photos.googleapis.com / photos.google.com / photoslibrary.googleapis.com → 默认代理`（已被 `geosite-geolocation-!cn` 覆盖） |
+
+`singbox-mobile.js` 相对 `singbox-template.js` 的 3 处修复：
+
+| 问题 | 旧写法 | 新写法 |
+|---|---|---|
+| endpoints 混入 outbounds | `nodes = [...outbounds, ...endpoints]` 全塞进 `config.outbounds` | outbound / endpoint 分开，endpoint 写回 `config.endpoints` |
+| 重名 / 撞名 tag | 直接注入 | 先 `uniqueTag()`：重名加 ` (2)` 后缀，并避开模板已占用的 tag（`直连` 等） |
+| 伪节点误杀 | 正则含 `直连` / `免费` / `GB` | 正则只留 `官网/剩余/流量/套餐/到期/订阅/客服/重置/距离下次/Expire/Traffic/ExpireDate/数字+GB`；名字**正好**是 `直连 / DIRECT / REJECT` 的单独精确排除 |
+
+### 为什么手机要加回 IPv6 地址（和第八节不冲突）
+
+第八节关 IPv6 的原因是 `prefer_ipv4` 下 AAAA 照样返回，应用拿到 IPv6 去连会失败 / 卡住。这次只把 **TUN 的 IPv6 地址**加回来，`dns.strategy` 和两处 `domain_resolver` 仍是 `ipv4_only`，sing-box 的 DNS 不会返回 AAAA，那个问题不会重现。
+
+加回来的目的：手机网络普遍有 IPv6，TUN 只有 IPv4 时，自带 DoH 的应用（Chrome 安全 DNS 等）或硬编码 IPv6 的连接会绕过 VPN 直连出去。加上 IPv6 地址后这些流量会进 TUN 按规则分流（国内 IPv6 → 直连，国外 → 代理）。软路由 / 桌面模板不受影响，仍是纯 IPv4 TUN。
+
+### 为什么超时 / TTL / 嗅探 / 测速间隔要调
+
+- **DNS 超时 2s → 3s**：`dns-remote` 是经代理问 1.1.1.1 的 DoH，移动网络叠加代理 RTT，首次握手 2s 容易超时失败；
+- **`rewrite_ttl` 1 → 60**：TTL 1 秒会让客户端和缓存几乎每秒重查，配合 `optimistic` 后台持续刷新，费电费流量；
+- **`sniff.timeout` 100ms → 300ms**：官方默认 300ms，弱网下 100ms 容易嗅探失败、域名识别不出来；
+- **urltest `3m` → `10m`**：每轮会对全部节点发一次 HEAD 请求，手机上太频繁费电；
+- **连通性检测直连**：`connectivitycheck.gstatic.com` 等落在 `geosite-geolocation-!cn`，代理异常时系统会误报「无网络」甚至自动切网；
+- **本地域名 NXDOMAIN**：`.lan` 这类内网名字原先会被发到阿里 DoH 拿 NXDOMAIN，既泄露内网域名也解析不了。
+
+### 没改的东西
+
+- `GLOBAL` 组**没有**加回 `直连`：遵守第十九节的决定，需要全直连用面板的 Direct 模式；
+- `icmp → 直连` 保留：安卓非 root 下 ping 仍可能不通，不影响正常使用（想 ping 通可改成 `action: "reject"` + `method: "reply"`）；
+- `01-router-empty.json`、`03-desktop.json`、`singbox-template.js`、`mihomo-merge.yaml` 一律未动。
+
+### 校验
+
+- 用 Node 模拟 SubStore 全局（`$content` / `produceArtifact` / `ProxyUtils`）跑 `singbox-mobile.js`：7 个 outbound（含 2 个重名）+ 1 个 WireGuard endpoint + 3 个伪节点 → 跳过 3 个伪节点、重名自动改 `(2)`、endpoint 进 `config.endpoints`、tags 唯一；
+- 脚本输出用 `sing-box check`（v1.14.10）通过；
+- 模板单独校验仍只报 `initialize outbound[1]: missing tags`（空组，属预期）；
+- 版本要求不变：**sing-box ≥ 1.14.0**（1.12 / 1.13 实测报 `dns.rules[N].timeout: json: unknown field "timeout"`）。
+
+### 使用注意（手机端）
+
+1. 手机组合的处理步骤改用 `singbox-mobile.js`，模板仍是 `02-mobile.json`；软路由 / 桌面组合继续用 `singbox-template.js`；
+2. 首次启动建议在有网时进行，等远程 rule-set 下载完成（任一失败内核会启动失败，有缓存后不再致命）；
+3. 安卓「私人 DNS」建议设为关闭或自动（配置里 853 端口是 reject 的）。
+
+### 回滚
+
+- 删掉 `singbox-mobile.js`，手机组合的处理步骤改回 `singbox-template.js`；
+- `02-mobile.json` 从 `backup-20261220/02-mobile.json` 恢复，或按上面改动清单逐条反向改。
