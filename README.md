@@ -422,6 +422,8 @@ GLOBAL    selector → 默认代理 / 自动选择 / 手动选择 / 直连
 
 ## 十三、拦截 PCDN + 更换测速地址（2026-12-05 更新）
 
+> ⚠️ **2026-12-24 更新：B 站 PCDN 拦截已移除**，改为 PCDN 直连，原因与改动见第二十一节。本节关于 PCDN 拦截的内容仅作历史记录。
+
 > ⚠️ 本节里测速地址的选型结论已被**第十六节**取代：2026-12-15 起所有测速地址统一为 `https://cp.cloudflare.com/generate_204`。本节关于 `http://www.google.com/generate_204` 的说明保留作历史记录。
 
 ### 实测：B站视频确实走 PCDN
@@ -817,3 +819,35 @@ workbuddy.ai  workbuddy.cn  codebuddy.ai  codebuddy.cn  tgalileo.com
 
 - 删掉 `singbox-mobile.js`，手机组合的处理步骤改回 `singbox-template.js`；
 - `02-mobile.json` 从 `backup-20261220/02-mobile.json` 恢复，或按上面改动清单逐条反向改。
+
+---
+
+## 二十一、移除 B 站 PCDN 拦截（2026-12-24 更新）
+
+### 原因
+
+2026-12-24 实测发现：屏蔽 `bilivideo.cn`、`edge.mountaintoys.cn`、`bvc.bilivideo.com` 后，B 站很多视频的默认清晰度**只下发 PCDN 地址、没有官方 CDN 备用**（例如 `BV1EnUXzJEnn`、`BV1ocUQzVEa3`），m4s 请求全部 `ERR_NAME_NOT_RESOLVED`，播放器反复重试后报「网络状况异常，请刷新后重试」。少数视频虽然有 upos 备用（如 `BV1qyUHzaEG1`），播放器仍会先探测 PCDN，偶发同样报错。
+
+结论：保留 PCDN 拦截会让部分视频无法播放，因此移除拦截，改为显式直连。
+
+### 改动清单
+
+| 文件 | 改动 |
+|---|---|
+| `01-router-empty.json` / `02-mobile.json` / `03-desktop.json` | 删除 `dns.rules` 中 3 域名的 `predefined NXDOMAIN` 规则；删除 `route.rules` 中 3 域名的 `reject` 规则；把 `edge.mountaintoys.cn`、`bvc.bilivideo.com` 加入 B 站 DNS 列表与直连列表（`bilivideo.cn` 原本就在） |
+| `mihomo-merge.yaml` | 3 条 `DOMAIN-SUFFIX,...,REJECT` 改为 `DOMAIN-SUFFIX,...,DIRECT` |
+| `README.md` | 新增本节，并在第十三节顶部加移除说明 |
+
+虎牙 `p2p.huya.com` 的拦截保持不变。
+
+### 注意
+
+- PCDN 会占用上行带宽，速度也不一定比官方 CDN 稳，这是重新放开 PCDN 的代价。
+- 若要恢复拦截：按第十三节把三条规则加回 `mihomo-merge.yaml` 和三个 JSON 的 DNS/路由规则（JSON 里同时把 `edge.mountaintoys.cn`、`bvc.bilivideo.com` 从 B 站直连列表移除）。
+- 配套的「B站预取缓存」油猴脚本 v2 在 PCDN 放开后可正常命中/预取；不想用可执行 `localStorage.setItem('bili-prefetch','off')`。
+
+### 验证
+
+- 三个 JSON 用 `JSON.parse` 校验通过；
+- 全仓库确认不再有 `bilivideo.cn` / `edge.mountaintoys.cn` / `bvc.bilivideo.com` 的 `REJECT` 或 `NXDOMAIN` 规则；
+- 推送到 GitHub 后 Sub-Store 会自动拉取更新，在 Nikki / sing-box 客户端更新订阅并重启内核生效。

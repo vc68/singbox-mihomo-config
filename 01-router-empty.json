@@ -56,18 +56,11 @@
       },
       {
         "domain_suffix": [
-          "bilivideo.cn",
-          "edge.mountaintoys.cn",
-          "bvc.bilivideo.com"
-        ],
-        "action": "predefined",
-        "rcode": "NXDOMAIN"
-      },
-      {
-        "domain_suffix": [
           "bilibili.com",
           "bilivideo.com",
           "bilivideo.cn",
+          "edge.mountaintoys.cn",
+          "bvc.bilivideo.com",
           "hdslb.com",
           "acgvideo.com",
           "szbdyd.com",
@@ -253,15 +246,6 @@
       },
       {
         "domain_suffix": [
-          "bilivideo.cn",
-          "edge.mountaintoys.cn",
-          "bvc.bilivideo.com"
-        ],
-        "action": "reject",
-        "no_drop": true
-      },
-      {
-        "domain_suffix": [
           "liangxin.xyz",
           "pqjc.site",
           "xn--cp3a08l.com"
@@ -328,6 +312,8 @@
           "bilibili.com",
           "bilivideo.com",
           "bilivideo.cn",
+          "edge.mountaintoys.cn",
+          "bvc.bilivideo.com",
           "hdslb.com",
           "acgvideo.com",
           "szbdyd.com",

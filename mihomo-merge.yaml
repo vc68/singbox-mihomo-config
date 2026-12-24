@@ -161,24 +161,17 @@ proxy-groups:
 
 # ---------- 分流规则 ----------
 rules:
-  # ===== 拦截 PCDN（P2P CDN），强制走官方 CDN =====
-  # 实测：B站视频 77% 流量走 mcdn.bilivideo.cn:8082 + edge.mountaintoys.cn:4483，
-  # 官方 CDN 只占 3%。拦掉 PCDN 后播放器会回落到官方 CDN（cn-*.bilivideo.com）。
-  #
-  # bilivideo.cn（.cn 域名）是 B站 PCDN 专用域，官方视频走 bilivideo.com（.com），两者不冲突。
-  # mcdn.bilivideo.cn、p2p.bilivideo.cn 等都在 .cn 下，一条 suffix 全包。
-  - DOMAIN-SUFFIX,bilivideo.cn,REJECT
-  # edge.mountaintoys.cn：B站另一家 PCDN 厂商（实测端口 4483）
-  - DOMAIN-SUFFIX,edge.mountaintoys.cn,REJECT
-  # bvc.bilivideo.com：PCDN 备选域，只拦这个子域，不要拦整个 bilivideo.com
-  - DOMAIN-SUFFIX,bvc.bilivideo.com,REJECT
+  # ===== B站 PCDN 直连（2026-12-24：移除 PCDN 拦截）=====
+  # 原先对 bilivideo.cn / edge.mountaintoys.cn / bvc.bilivideo.com 做 REJECT，
+  # 但 B站很多视频的默认清晰度只下发 PCDN 地址、没有官方 CDN 备用，拦截会导致
+  # 播放器反复重试后报「网络状况异常」。改为显式 DIRECT，保证 PCDN 不走代理。
+  - DOMAIN-SUFFIX,bilivideo.cn,DIRECT
+  - DOMAIN-SUFFIX,edge.mountaintoys.cn,DIRECT
+  - DOMAIN-SUFFIX,bvc.bilivideo.com,DIRECT
   # 虎牙：实测直播走官方 hs.flv.huya.com，PCDN 只用于弹幕（流量几十 KB，无害）。
   # 要连弹幕 P2P 一起拦就取消下一行注释：
   # - DOMAIN-SUFFIX,p2p.huya.com,REJECT
   # 注意：绝对不要拦 va.huya.com（WebSocket 信令，拦了弹幕和 IM 全断）
-  #
-  # 位置很关键：必须排在 RULE-SET,cn_domain,DIRECT 之前，
-  # 否则这些国内域名先被 cn_domain 命中走直连，REJECT 永远轮不到。
 
   # 机场订阅域名：固定走自动选择，避免指到挂掉的节点导致拉不到订阅
   - DOMAIN-SUFFIX,xn--cp3a08l.com,♻️ 自动选择
